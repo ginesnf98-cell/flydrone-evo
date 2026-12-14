@@ -1,4 +1,4 @@
-# Setup on Windows 10 (no CUDA GPU) with WSL2
+# Setup on Windows (no CUDA GPU) with WSL2
 
 All commands run inside the **Ubuntu (WSL2)** terminal, not PowerShell.
 
@@ -9,27 +9,35 @@ The repo lives in `C:\Users\<you>\Documents\flydrone-evo`, which WSL sees as
 than the Linux filesystem, which only matters for big simulations.
 
 ```bash
-sudo apt update && sudo apt install -y python3-venv python3-dev build-essential git ffmpeg
+# System tools (once). uv installs the exact Python version, independent of Ubuntu's own.
+sudo apt update && sudo apt install -y build-essential git pipx ffmpeg
+pipx install uv && pipx ensurepath          # then open a new Ubuntu terminal
+
+uv python install 3.12
+uv venv --python 3.12 ~/venvs/flydrone      # venv on the Linux filesystem (faster)
+source ~/venvs/flydrone/bin/activate
 cd /mnt/c/Users/<you>/Documents/flydrone-evo
-python3 -m venv .venv && source .venv/bin/activate
-pip install --upgrade pip
-pip install -e ".[dev,evo,viz]"
+uv pip install -e ".[dev,evo,viz]"
 pytest
 ```
 
-> If the `.venv` inside a Windows folder gives permission problems, create it in Linux
-> instead: `python3 -m venv ~/venvs/flydrone && source ~/venvs/flydrone/bin/activate`.
-
 ## 2. gym-pybullet-drones (weekend 2)
 
-PyBullet has no prebuilt wheels beyond Python 3.10, so it compiles from source: that is why
-`build-essential` is installed above. Ubuntu 22.04 ships Python 3.10.
+gym-pybullet-drones 2.2 requires **Python 3.12+** and pulls in PyTorch. Install the CPU-only
+PyTorch first, otherwise pip downloads several GB of CUDA libraries that this PC cannot use.
+PyBullet compiles from source (that is why `build-essential` is installed): ~30-45 min once.
 
 ```bash
+source ~/venvs/flydrone/bin/activate
+uv pip install torch --index-url https://download.pytorch.org/whl/cpu
 cd ~ && git clone https://github.com/learnsyslab/gym-pybullet-drones.git
-cd gym-pybullet-drones && pip install -e .
-cd gym_pybullet_drones/examples && python3 pid.py --gui False
+cd gym-pybullet-drones && uv pip install -e .
+python gym_pybullet_drones/examples/pid.py --num_drones 1 --gui False --plot False
 ```
+
+Measured on this PC (4 cores, WSL2 with 3.8 GB RAM): the PID example runs at **~5x real time**
+for one drone at 240 Hz (10 s of flight in 2 s), ~3.3x with three drones. So a 10 s episode
+costs ~2 s of one core, and 10,000 episodes on 4 workers take ~1.5 h.
 
 ## 3. Push to GitHub (first time)
 

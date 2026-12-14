@@ -5,7 +5,10 @@ Giant Fiber), parameters tuned with CMA-ES. Owner studies Electronic & Automatio
 Engineering; replies to him in Spanish, code/comments/docs in English.
 
 ## Machine
-Windows 10, no CUDA GPU, 4 cores, 8 GB RAM. Work inside WSL2 Ubuntu (Python 3.10).
+Windows, no CUDA GPU, 4 cores, 8 GB RAM. Work inside WSL2 Ubuntu (user `gines`).
+Venv: `source ~/venvs/flydrone/bin/activate` (Python 3.12 via uv, CPU-only torch).
+gym-pybullet-drones is cloned in `~/gym-pybullet-drones` and installed editable;
+it requires Python 3.12+. PID example runs ~5x real time for one drone (headless).
 Heavy jobs can go to Google Colab. Never suggest Isaac Lab or anything needing an RTX GPU.
 
 ## Commands

@@ -68,7 +68,8 @@ This is a **connectome-informed** controller, not a simulation of the fly brain.
 
 ## Quickstart
 
-Tested on Ubuntu (WSL2 on Windows 10) with Python 3.10. No GPU needed.
+Tested on Ubuntu (WSL2 on Windows) with Python 3.10 and 3.12. No GPU needed.
+The PyBullet part needs Python 3.12+: see [docs/SETUP_WINDOWS.md](docs/SETUP_WINDOWS.md).
 
 ```bash
 git clone https://github.com/ginesnf98-cell/flydrone-evo.git

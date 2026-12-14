@@ -2,13 +2,13 @@
 
 Goal: a recruiter understands the project in 2 minutes (GIF, results table, tests).
 
-## Weekend 1 — Foundations ✅ toy version done
+## Weekend 1 — Foundations ✅ done
 
 - [x] Repo skeleton, MIT licence, CI (ruff + pytest + evolution smoke test)
 - [x] Looming circuit (LPLC2 + LC4 → GF) with radial-motion opponency
 - [x] Point-mass toy simulator, fitness function, CMA-ES script, held-out table, GIF
-- [ ] Install gym-pybullet-drones in WSL2 (see `SETUP_WINDOWS.md`) and run its PID example
-- [ ] Measure: simulation steps/second on this PC (decides the evolution budget)
+- [x] Install gym-pybullet-drones in WSL2 (see `SETUP_WINDOWS.md`) and run its PID example
+- [x] Measure: ~5x real time for one drone at 240 Hz (~1.5 h for 10,000 ten-second episodes on 4 workers)
 
 ## Weekend 2 — Move to gym-pybullet-drones
 
