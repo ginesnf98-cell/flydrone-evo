@@ -46,7 +46,7 @@ Then create an **empty** public repo called `flydrone-evo` on github.com (no REA
 licence: they already exist here) and:
 
 ```bash
-git remote add origin https://github.com/YOUR-USER/flydrone-evo.git
+git remote add origin https://github.com/ginesnf98-cell/flydrone-evo.git
 git push -u origin main
 ```
 
@@ -54,4 +54,4 @@ GitHub asks for a username and a **personal access token** (not your password). 
 GitHub CLI (`gh auth login`, then `gh repo create flydrone-evo --public --source=. --push`)
 both steps happen at once.
 
-Finally replace `YOUR-USER` in `README.md` with your GitHub username so the CI badge works.
+The README CI badge already points to `ginesnf98-cell`; change it if you fork the repo.

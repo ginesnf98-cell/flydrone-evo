@@ -2,7 +2,7 @@
 
 **Fruit-fly-brain-inspired escape reflex for a quadrotor, tuned with evolutionary algorithms.**
 
-[![CI](https://github.com/YOUR-USER/flydrone-evo/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR-USER/flydrone-evo/actions/workflows/ci.yml)
+[![CI](https://github.com/ginesnf98-cell/flydrone-evo/actions/workflows/ci.yml/badge.svg)](https://github.com/ginesnf98-cell/flydrone-evo/actions/workflows/ci.yml)
 ![status](https://img.shields.io/badge/status-week%201%20of%204-orange)
 
 ![Toy simulator demo](results/toy_demo.gif)
@@ -71,7 +71,7 @@ This is a **connectome-informed** controller, not a simulation of the fly brain.
 Tested on Ubuntu (WSL2 on Windows 10) with Python 3.10. No GPU needed.
 
 ```bash
-git clone https://github.com/YOUR-USER/flydrone-evo.git
+git clone https://github.com/ginesnf98-cell/flydrone-evo.git
 cd flydrone-evo
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,evo,viz]"
