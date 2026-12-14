@@ -1,0 +1,43 @@
+# Roadmap (4 weekends)
+
+Goal: a recruiter understands the project in 2 minutes (GIF, results table, tests).
+
+## Weekend 1 — Foundations ✅ toy version done
+
+- [x] Repo skeleton, MIT licence, CI (ruff + pytest + evolution smoke test)
+- [x] Looming circuit (LPLC2 + LC4 → GF) with radial-motion opponency
+- [x] Point-mass toy simulator, fitness function, CMA-ES script, held-out table, GIF
+- [ ] Install gym-pybullet-drones in WSL2 (see `SETUP_WINDOWS.md`) and run its PID example
+- [ ] Measure: simulation steps/second on this PC (decides the evolution budget)
+
+## Weekend 2 — Move to gym-pybullet-drones
+
+- [ ] `src/flydrone/sim/pybullet_env.py`: hovering Crazyflie + a sphere thrown at it
+- [ ] Use the built-in PID as the "hover controller"; the circuit overrides the target
+      position during an escape (sideways + up)
+- [ ] Same `EpisodeResult` / `fitness.py` interface as the toy sim, so `evolve.py` works unchanged
+- [ ] Record the demo with `getCameraImage` (CPU renderer) → GIF/MP4 into `results/`
+
+## Weekend 3 — Evolution for real
+
+- [ ] CMA-ES on the PyBullet version (budget from the steps/second measurement)
+- [ ] NSGA-II with pymoo: Pareto front of collision rate vs control effort
+- [ ] Domain randomisation: object size/speed/direction, sensor noise, mass, wind
+- [ ] Ablations: no opponency; LPLC2 only; LC4 only; connectome-ratio weights fixed
+- [ ] `scripts/fetch_connectome.py` → use LPLC2:LC4 synapse ratio as a prior; compare
+
+## Weekend 4 — Polish (and optional extras)
+
+- [ ] README: PyBullet GIF on top, final table, Pareto plot, 3-command quickstart
+- [ ] Optional: EPG → PFL3 heading circuit (`circuits/heading.py`) flying to a goal
+      direction while keeping the escape reflex
+- [ ] Optional: short write-up / blog post; pin the repo on GitHub
+
+## If time runs out, cut in this order
+
+1. Heading circuit  2. NSGA-II (keep CMA-ES)  3. Connectome prior  4. Wind randomisation
+
+## Optional later: real drone
+
+Crazyflie 2.1+ with Flow deck v2 (same platform that gym-pybullet-drones models).
+Start with the reflex triggered by a distance sensor before trying a camera.

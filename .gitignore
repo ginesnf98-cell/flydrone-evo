@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Large / regenerable outputs (keep results/summary.md and small figures)
+results/*
+!results/summary.md
+!results/best_params.json
+!results/history.csv
+!results/*.gif
+!results/*.png
+videos/*.mp4
+
+# Connectome bulk downloads (licensed data, re-download with scripts/fetch_connectome.py)
+data/raw/
+
+# Secrets
+.env
