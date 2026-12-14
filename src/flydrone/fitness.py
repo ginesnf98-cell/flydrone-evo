@@ -28,6 +28,7 @@ def summarize(results: Sequence[EpisodeResult]) -> dict[str, float]:
         "cost": float(np.mean([episode_cost(r) for r in results])),
         "collision_rate": float(np.mean([r.collided for r in threats])) if threats else 0.0,
         "false_alarm_rate": float(np.mean([r.escaped for r in safe])) if safe else 0.0,
+        "crash_rate": float(np.mean([r.crashed for r in results])),
         "mean_energy": float(np.mean([r.energy for r in results])),
         "n_episodes": float(len(results)),
     }

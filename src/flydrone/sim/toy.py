@@ -42,6 +42,7 @@ class EpisodeResult:
     energy: float  # integral of |a_cmd|^2 dt  (control effort)
     trajectory: list[np.ndarray] = field(default_factory=list)
     obj_trajectory: list[np.ndarray] = field(default_factory=list)
+    crashed: bool = False  # hit the ground (PyBullet sim only); also counted in `collided`
 
     @property
     def false_alarm(self) -> bool:
