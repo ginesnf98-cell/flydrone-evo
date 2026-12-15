@@ -65,6 +65,22 @@ The large spread of the full circuit is honest: 2 of 3 seeds found the selective
 (≤0.9% false alarms), one got stuck in the "always escape" local optimum. Evolution of this
 landscape is not yet reliable; restarts (or more throws per evaluation) would help.
 
+**On the Crazyflie** (one evolution seed per variant, 50 generations × 40 throws, same 1000
+held-out throws; `results/pybullet/ablations.md`):
+
+| Variant | Collisions (threats) | False alarms (near misses) | Cost ↓ |
+|---|---|---|---|
+| Full circuit (LPLC2 + LC4 + opponency) | 6.6% | 100.0% | 8.20 |
+| No radial-motion opponency | 0.1% | 100.0% | 4.15 |
+| LPLC2 only (size, with opponency) | 0.0% | 7.9% | 1.14 |
+| LC4 only (expansion speed) | 0.0% | 100.0% | 4.63 |
+
+Same conclusion: without opponency every variant escapes from 100% of near misses. With
+this smaller budget the full circuit had not yet left the "always escape" basin; in the main
+80-generation run its cost only dropped around generation 70 (`results/pybullet/history.csv`).
+The 10-parameter search is slow to find the selective solution, a limitation to fix with
+restarts or a better start point (e.g. the toy-evolved parameters).
+
 ### Safety vs effort (NSGA-II)
 
 ![Pareto front on the Crazyflie](results/pybullet/pareto.png)
