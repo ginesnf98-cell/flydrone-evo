@@ -67,11 +67,14 @@ landscape is not yet reliable; restarts (or more throws per evaluation) would he
 
 ### Safety vs effort (NSGA-II)
 
-![Pareto front](results/pareto.png)
+![Pareto front on the Crazyflie](results/pybullet/pareto.png)
 
-Multi-objective evolution (`scripts/pareto.py`, pymoo NSGA-II) gives the whole trade-off
-between collisions and control effort instead of a single weighted answer. False alarms stay
-near zero along the front: the selective, opponency-based solutions dominate.
+Multi-objective evolution (`scripts/pareto.py`, pymoo NSGA-II, 30 generations × 24
+individuals on the Crazyflie) returns the whole trade-off between collisions and control
+effort instead of one weighted answer. Its safest point dodges 98.2% of held-out threats with
+**0% false alarms** at effort 15.5, cheaper than the CMA-ES solution (0% collisions, 9.5% false
+alarms, effort 25); the hand-tuned circuit (effort ~200) is far off the front. The toy-sim
+front is in [results/pareto.png](results/pareto.png).
 
 > ⚠️ All numbers are from simulation. Limits are listed [below](#limitations).
 
