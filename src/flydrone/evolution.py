@@ -21,10 +21,20 @@ from flydrone.circuits.looming import (
     to_unit_vector,
 )
 from flydrone.fitness import episode_cost, summarize
-from flydrone.sim.toy import EpisodeResult, make_scenario
+from flydrone.sim.toy import EpisodeResult, add_disturbances, make_scenario
 
 SENSOR_NOISE = 0.002  # rad, added to angular size during training and test
 TEST_SEED = 999_999  # held-out throws, never used during evolution
+
+# Domain randomisation (wind + payload) for every scenario drawn by this module. Scripts set
+# it with set_disturbances() *before* creating their multiprocessing pool, so forked
+# workers inherit it.
+DISTURBANCES = False
+
+
+def set_disturbances(on: bool) -> None:
+    global DISTURBANCES
+    DISTURBANCES = bool(on)
 
 
 def get_runner(sim: str) -> Callable[..., EpisodeResult]:
@@ -40,7 +50,11 @@ def get_runner(sim: str) -> Callable[..., EpisodeResult]:
 
 def make_scenarios(seed: int, n: int):
     rng = np.random.default_rng(seed)
-    return [make_scenario(rng) for _ in range(n)]
+    scenarios = [make_scenario(rng) for _ in range(n)]
+    if DISTURBANCES:  # own generator: the throws stay identical with and without
+        drng = np.random.default_rng(seed + 7_777_777)
+        scenarios = [add_disturbances(s, drng) for s in scenarios]
+    return scenarios
 
 
 def expand(x_free: np.ndarray, fixed: dict[str, float] | None) -> np.ndarray:

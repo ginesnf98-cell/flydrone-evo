@@ -11,6 +11,9 @@ What changes compared with the toy simulator:
     hover point. The circuit does not command motors: when the giant fiber fires it
     moves the PID's *target* sideways and up, like a high-level reflex.
   * After an escape the drone holds its new position (the toy sim flew back home).
+  * Optional domain randomisation (``toy.add_disturbances``): a steady
+    wind push and the weight of an unknown payload act on the body; the PID must reject
+    them with its integral terms, and the warm-up hover is when it starts doing so.
   * Hitting the ground counts as a failure (``crashed``, also counted in ``collided``):
     a short, very strong escape makes the PID brake hard at the end point and the
     Crazyflie loses altitude, a limit the point-mass toy sim could not show.
@@ -41,6 +44,23 @@ WARMUP_S = 0.5  # s of hover before the throw starts (motors spin up, PID settle
 GROUND_Z = 0.05  # m, below this the drone counts as crashed
 
 
+class _DisturbedAviary(CtrlAviary):
+    """CtrlAviary plus a steady external force on the drone body, applied every physics
+    substep: wind (horizontal push) and the weight of an unknown payload. The PID is not
+    told about either, as on a real drone."""
+
+    extra_force = np.zeros(3)  # N, world frame
+
+    def _physics(self, rpm, nth_drone):
+        super()._physics(rpm, nth_drone)
+        if np.any(self.extra_force):
+            pos, _ = p.getBasePositionAndOrientation(self.DRONE_IDS[nth_drone],
+                                                     physicsClientId=self.CLIENT)
+            p.applyExternalForce(self.DRONE_IDS[nth_drone], -1,
+                                 forceObj=self.extra_force.tolist(), posObj=pos,
+                                 flags=p.WORLD_FRAME, physicsClientId=self.CLIENT)
+
+
 def _segment_min_distance(rel0: np.ndarray, rel1: np.ndarray) -> float:
     """Closest approach of a relative position moving linearly from rel0 to rel1."""
     d = rel1 - rel0
@@ -53,7 +73,7 @@ class PyBulletThrowEnv:
     """One Crazyflie hovering at ``HOME``. Reused across episodes (creating it is slow)."""
 
     def __init__(self, gui: bool = False):
-        self.env = CtrlAviary(
+        self.env = _DisturbedAviary(
             drone_model=DroneModel.CF2X,
             num_drones=1,
             initial_xyzs=HOME.reshape(1, 3),
@@ -124,6 +144,9 @@ class PyBulletThrowEnv:
         """
         obs, _ = self.env.reset()
         self.ctrl.reset()
+        m, g = self.env.M, self.env.G
+        self.env.extra_force = m * (np.asarray(scenario.wind_acc, dtype=float)
+                                    - np.array([0.0, 0.0, g * scenario.payload]))
         if frames is not None:
             ball = self._add_sphere(scenario.obj_radius, scenario.obj_start, [0.85, 0.2, 0.15, 1])
             # Translucent blue sphere = the drone's collision radius (the Crazyflie is tiny).

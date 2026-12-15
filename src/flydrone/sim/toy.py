@@ -31,6 +31,9 @@ class Scenario:
     obj_radius: float
     threat: bool  # True if the object is on a collision course
     duration: float
+    # Domain randomisation (off by default, so the original throws are unchanged):
+    wind_acc: np.ndarray = field(default_factory=lambda: np.zeros(3))  # m/s², steady push
+    payload: float = 0.0  # extra mass as a fraction of the drone's mass (0.2 = +20 %)
 
 
 @dataclass
@@ -70,6 +73,19 @@ def make_scenario(rng: np.random.Generator, threat: bool | None = None) -> Scena
     vel = speed * (aim - start) / np.linalg.norm(aim - start)
     duration = distance / speed + 0.8
     return Scenario(start, vel, radius, threat, duration)
+
+
+def add_disturbances(sc: Scenario, rng: np.random.Generator) -> Scenario:
+    """Domain randomisation: a steady horizontal wind push (0-2 m/s² equivalent, random
+    direction) and an unknown payload (-10 % to +30 % of the drone's mass).
+
+    Use a separate generator from the one that draws the throws, so that the same throws
+    can be compared with and without disturbances.
+    """
+    wind_dir = rng.uniform(-np.pi, np.pi)
+    sc.wind_acc = rng.uniform(0.0, 2.0) * np.array([np.cos(wind_dir), np.sin(wind_dir), 0.0])
+    sc.payload = float(rng.uniform(-0.10, 0.30))
+    return sc
 
 
 def run_episode(
@@ -125,7 +141,9 @@ def run_episode(
         if norm > a_max:
             a_cmd = a_cmd * (a_max / norm)
         acc += dt / tau_act * (a_cmd - acc)
-        vel += acc * dt
+        # Disturbances: wind pushes, an unknown payload pulls down and slows the response.
+        vel += (acc / (1.0 + scenario.payload) + scenario.wind_acc
+                - np.array([0.0, 0.0, 9.81 * scenario.payload / (1.0 + scenario.payload)])) * dt
         pos += vel * dt
         obj += scenario.obj_vel * dt
         energy += float(a_cmd @ a_cmd) * dt

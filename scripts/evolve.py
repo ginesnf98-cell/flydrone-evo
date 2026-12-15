@@ -20,6 +20,7 @@ from dataclasses import asdict
 from multiprocessing import Pool
 from pathlib import Path
 
+from flydrone import evolution
 from flydrone.circuits.looming import LoomingParams
 from flydrone.evolution import TEST_SEED, run_cmaes, test_report
 
@@ -28,7 +29,8 @@ SIM_NAMES = {"toy": "toy simulator", "pybullet": "PyBullet Crazyflie simulator"}
 
 def write_summary(rows: dict[str, dict[str, float]], n: int, sim: str) -> str:
     lines = [
-        f"Held-out test: {n} random throws (~70% on collision course), {SIM_NAMES[sim]}.",
+        f"Held-out test: {n} random throws (~70% on collision course), {SIM_NAMES[sim]}"
+        + (", with wind and payload disturbances." if evolution.DISTURBANCES else "."),
         "",
         "| Controller | Collision rate (threats) | False alarms (near misses) | Crashes "
         "| Mean effort | Cost |",
@@ -54,8 +56,11 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=Path("results"))
     ap.add_argument("--transfer-params", type=Path, default=None,
                     help="also test these parameters unchanged (e.g. toy-evolved on PyBullet)")
+    ap.add_argument("--disturbances", action="store_true",
+                    help="domain randomisation: wind and payload in training and test throws")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
+    evolution.set_disturbances(args.disturbances)  # before the pool (workers inherit it)
 
     with Pool(args.workers) as pool:
         best, history = run_cmaes(pool, args.sim, args.generations, args.episodes,

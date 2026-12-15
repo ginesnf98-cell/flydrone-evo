@@ -37,3 +37,18 @@ def test_cost_and_summary_are_finite():
     assert all(np.isfinite(episode_cost(r)) for r in results)
     m = summarize(results)
     assert 0.0 <= m["collision_rate"] <= 1.0 and 0.0 <= m["false_alarm_rate"] <= 1.0
+
+
+def test_disturbances_keep_the_throws_and_are_bounded():
+    from flydrone import evolution
+
+    calm = evolution.make_scenarios(7, 20)
+    evolution.set_disturbances(True)
+    try:
+        windy = evolution.make_scenarios(7, 20)
+    finally:
+        evolution.set_disturbances(False)
+    for a, b in zip(calm, windy, strict=True):
+        assert np.allclose(a.obj_start, b.obj_start) and a.threat == b.threat
+        assert np.linalg.norm(a.wind_acc) == 0.0 and a.payload == 0.0
+        assert 0.0 <= np.linalg.norm(b.wind_acc) <= 2.0 and -0.1 <= b.payload <= 0.3
