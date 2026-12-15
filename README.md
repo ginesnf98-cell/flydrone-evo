@@ -118,6 +118,28 @@ parameters evolved in the toy simulator (~1 min of compute) skips the "always es
 the cost is low from the first generation and half the budget is enough. Prototyping in a
 cheap simulator and fine-tuning in the expensive one pays off.
 
+### Does the fly help? An engineering baseline
+
+Strip the neuron names and the circuit says "fire when the object grows fast and does not drift
+sideways". Engineers know that rule without any fly: **time to contact** `τ = θ / (dθ/dt)`
+(Lee 1976) plus **constant bearing, decreasing range**. `circuits/ttc_baseline.py` implements
+it (τ threshold, bearing-rate gate, minimum size, low-pass filter; same escape, 6 parameters
+instead of 10) and `scripts/evolve.py --model ttc` evolves it with the same budget.
+
+| Cost ↓ (1000 held-out throws) | Fly-inspired circuit | Time-to-contact baseline |
+|---|---|---|
+| Toy simulator, seed 0 / 1 / 2 | 3.49 / 3.80 / 7.31 | **0.96 / 3.18 / 1.21** |
+| Crazyflie, seed 0 (80 gen.) | **1.56** (0.0% coll., 9.5% FA) | 5.98 (3.1% coll., 100% FA) |
+| Crazyflie, seed 1 (80 gen.) | **2.99** (3.7% coll., 0.0% FA) | 4.73 (6.4% coll., 0.0% FA) |
+
+The result flips with the simulator. With the clean point-mass dynamics the textbook rule is
+better and more reliable. On the Crazyflie, where the drone wobbles under its PID and the
+measured expansion rate is noisier, the fly's separate size and speed channels win on both
+seeds: τ divides by a small, noisy derivative, while LPLC2/LC4 add the two signals. Two seeds
+are not proof, but the honest summary is that evolution rediscovers the classic collision rule
+(LPLC2 opponency *is* the constant-bearing test) and the fly's way of computing it is the more
+robust one on a real airframe model. Results: `results/toy_ttc/`, `results/pybullet_ttc_seed*/`.
+
 ### Safety vs effort (NSGA-II)
 
 ![Pareto front on the Crazyflie](results/pybullet/pareto.png)
@@ -160,6 +182,7 @@ to avoid overfitting.
 | Weights, time constants, thresholds | **Not** measured: tuned by evolution. Connectome synapse counts can be used as a prior (`scripts/fetch_connectome.py`) |
 | Escape manoeuvre | Engineering choice (a fly jumps; a drone sidesteps) |
 | Vision | Exact geometry instead of rendered images (fast on CPU) |
+| Is the fly needed? | Compared with an engineering time-to-contact rule [above](#does-the-fly-help-an-engineering-baseline) |
 
 This is a **connectome-informed** controller, not a simulation of the fly brain.
 
