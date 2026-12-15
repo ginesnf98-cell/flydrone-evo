@@ -99,8 +99,22 @@ held-out throws; `results/pybullet/ablations.md`):
 Same conclusion: without opponency every variant escapes from 100% of near misses. With
 this smaller budget the full circuit had not yet left the "always escape" basin; in the main
 80-generation run its cost only dropped around generation 70 (`results/pybullet/history.csv`).
-The 10-parameter search is slow to find the selective solution, a limitation to fix with
-restarts or a better start point (e.g. the toy-evolved parameters).
+The 10-parameter search is slow to find the selective solution; the next table shows how
+reliable the full budget is and what a better start point buys.
+
+### How repeatable is the evolution? (Crazyflie, 1000 held-out throws)
+
+| Run | Generations | Collisions | False alarms | Effort | Cost ↓ |
+|---|---|---|---|---|---|
+| From hand-tuned start, seed 0 (main result) | 80 | 0.0% | 9.5% | 25.2 | 1.56 |
+| From hand-tuned start, seed 1 | 80 | 3.7% | 0.0% | 9.8 | 2.99 |
+| **Warm start from the toy-evolved parameters** | **40** | 1.6% | 0.0% | 46.3 | 3.41 |
+
+With 80 generations both seeds reach a selective circuit, but at different points of the
+safety/effort trade-off (the NSGA-II front above shows the same spread). Starting from the
+parameters evolved in the toy simulator (~1 min of compute) skips the "always escape" phase:
+the cost is low from the first generation and half the budget is enough. Prototyping in a
+cheap simulator and fine-tuning in the expensive one pays off.
 
 ### Safety vs effort (NSGA-II)
 
