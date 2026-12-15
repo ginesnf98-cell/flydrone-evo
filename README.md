@@ -48,6 +48,27 @@ gym-pybullet-drones** with its built-in cascaded PID as the autopilot. Reproduce
    (1.8 m/s² for 0.9 s instead of 6 m/s² for 0.4 s) that is safer and uses 8× less effort,
    at the price of a few more false alarms.
 
+### Robustness to wind and payload (domain randomisation)
+
+The same 1000 held-out throws, without and with disturbances the controllers are not told
+about: a steady wind push of 0–2 m/s² in a random direction and a payload of −10 % to +30 %
+of the drone's mass (`scripts/robustness.py`). The last row was evolved with these
+disturbances in training (`evolve.py --disturbances`).
+
+| Controller | Collisions: calm → disturbed | False alarms: calm → disturbed | Crashes: calm → disturbed |
+|---|---|---|---|
+| PID autopilot only | 100.0% → 100.0% | 0.0% → 0.0% | 0.0% → 0.0% |
+| Hand-tuned circuit | 21.5% → 23.2% | 98.4% → 98.1% | 2.0% → 1.1% |
+| Evolved in the toy sim | 1.2% → 1.9% | 0.6% → 0.6% | 0.8% → 0.5% |
+| Evolved on the Crazyflie (calm) | 0.0% → 1.5% | 9.5% → 10.4% | 0.0% → 0.0% |
+| **Evolved on the Crazyflie with disturbances** | **0.0%** → 1.8% | **1.6%** → 1.9% | 0.0% → 0.1% |
+
+All evolved circuits degrade gracefully (the PID's integral terms absorb most of the steady
+push). Training with disturbances did not lower the disturbed collision rate, but it gave the
+best-balanced circuit overall, also in calm air (0.0% collisions, 1.6% false alarms):
+randomisation acted as a regulariser. One evolution seed per row, so treat the differences of
+a few tenths of a percent as noise.
+
 ### Ablations (toy simulator)
 
 Each variant evolved with the same budget (60 generations × 40 throws) and 3 evolution

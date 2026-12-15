@@ -22,7 +22,7 @@ Goal: a recruiter understands the project in 2 minutes (GIF, results table, test
 
 - [x] CMA-ES on the PyBullet version: 80 gen × 40 throws, ~65 min → 0% collisions, 9.5% false alarms
 - [x] NSGA-II with pymoo: Pareto front of collision rate vs control effort (`scripts/pareto.py`)
-- [~] Domain randomisation: object size/speed/direction and sensor noise done; mass, wind to do
+- [x] Domain randomisation: object size/speed/direction, sensor noise, payload mass, steady wind (`--disturbances`, `scripts/robustness.py`)
 - [~] Ablations: no opponency; LPLC2 only; LC4 only done (`scripts/ablations.py`); connectome-ratio weights need the neuPrint token
 - [ ] `scripts/fetch_connectome.py` → use LPLC2:LC4 synapse ratio as a prior; compare
 
