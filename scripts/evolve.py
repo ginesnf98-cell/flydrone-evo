@@ -56,6 +56,8 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=Path("results"))
     ap.add_argument("--transfer-params", type=Path, default=None,
                     help="also test these parameters unchanged (e.g. toy-evolved on PyBullet)")
+    ap.add_argument("--x0", type=Path, default=None,
+                    help="start point (params JSON), e.g. toy-evolved params; default hand-tuned")
     ap.add_argument("--disturbances", action="store_true",
                     help="domain randomisation: wind and payload in training and test throws")
     args = ap.parse_args()
@@ -63,8 +65,9 @@ def main() -> None:
     evolution.set_disturbances(args.disturbances)  # before the pool (workers inherit it)
 
     with Pool(args.workers) as pool:
+        x0 = LoomingParams(**json.loads(args.x0.read_text())) if args.x0 else None
         best, history = run_cmaes(pool, args.sim, args.generations, args.episodes,
-                                  seed=args.seed, popsize=args.popsize)
+                                  seed=args.seed, popsize=args.popsize, x0=x0)
         (args.out / "best_params.json").write_text(json.dumps(asdict(best), indent=2))
         with open(args.out / "history.csv", "w", newline="") as f:
             w = csv.writer(f)
