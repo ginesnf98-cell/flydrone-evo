@@ -21,7 +21,7 @@ from multiprocessing import Pool
 from pathlib import Path
 
 from flydrone import evolution
-from flydrone.circuits.looming import LoomingParams
+from flydrone.circuits import MODELS, load_params
 from flydrone.evolution import TEST_SEED, run_cmaes, test_report
 
 SIM_NAMES = {"toy": "toy simulator", "pybullet": "PyBullet Crazyflie simulator"}
@@ -47,6 +47,8 @@ def write_summary(rows: dict[str, dict[str, float]], n: int, sim: str) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--sim", choices=["toy", "pybullet"], default="toy")
+    ap.add_argument("--model", choices=list(MODELS), default="fly",
+                    help="fly = LPLC2/LC4/GF circuit; ttc = engineering time-to-contact baseline")
     ap.add_argument("--generations", type=int, default=60)
     ap.add_argument("--popsize", type=int, default=None, help="default: CMA-ES rule 4+3ln(n)")
     ap.add_argument("--episodes", type=int, default=40, help="throws per fitness evaluation")
@@ -65,23 +67,24 @@ def main() -> None:
     evolution.set_disturbances(args.disturbances)  # before the pool (workers inherit it)
 
     with Pool(args.workers) as pool:
-        x0 = LoomingParams(**json.loads(args.x0.read_text())) if args.x0 else None
+        x0 = load_params(json.loads(args.x0.read_text())) if args.x0 else None
         best, history = run_cmaes(pool, args.sim, args.generations, args.episodes,
-                                  seed=args.seed, popsize=args.popsize, x0=x0)
+                                  seed=args.seed, popsize=args.popsize, x0=x0, model=args.model)
         (args.out / "best_params.json").write_text(json.dumps(asdict(best), indent=2))
         with open(args.out / "history.csv", "w", newline="") as f:
             w = csv.writer(f)
             w.writerow(["generation", "best_cost", "mean_cost"])
             w.writerows(history)
 
-        candidates: dict[str, LoomingParams | None] = {
+        what = {"fly": "circuit", "ttc": "TTC baseline"}[args.model]
+        candidates: dict[str, object | None] = {
             "Hover controller only": None,
-            "Hand-tuned circuit": LoomingParams(),
+            f"Hand-tuned {what}": MODELS[args.model][0](),
         }
         if args.transfer_params is not None:
-            candidates["Toy-evolved circuit, unchanged"] = LoomingParams(
-                **json.loads(args.transfer_params.read_text()))
-        candidates["Evolved circuit"] = best
+            candidates["Transferred parameters, unchanged"] = load_params(
+                json.loads(args.transfer_params.read_text()))
+        candidates[f"Evolved {what}"] = best
         rows = {name: test_report(p, TEST_SEED, args.test_episodes, args.sim, pool)
                 for name, p in candidates.items()}
 

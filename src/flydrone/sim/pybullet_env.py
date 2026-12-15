@@ -28,13 +28,16 @@ Requires Python >= 3.12 with ``gym-pybullet-drones`` installed (see docs/SETUP_W
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pybullet as p
 from gym_pybullet_drones.control.DSLPIDControl import DSLPIDControl
 from gym_pybullet_drones.envs.CtrlAviary import CtrlAviary
 from gym_pybullet_drones.utils.enums import DroneModel, Physics
 
-from flydrone.circuits.looming import LoomingEscapeCircuit, LoomingParams
+from flydrone.circuits import make_circuit
+from flydrone.circuits.looming import LoomingParams
 from flydrone.sensing import LoomingSensor
 from flydrone.sim.toy import DRONE_RADIUS, HOME, EpisodeResult, Scenario
 
@@ -130,7 +133,7 @@ class PyBulletThrowEnv:
     # -- one throw -----------------------------------------------------------------------
     def run_episode(
         self,
-        params: LoomingParams | None,
+        params: LoomingParams | Any | None,
         scenario: Scenario,
         sensor_noise: float = 0.0,
         rng: np.random.Generator | None = None,
@@ -167,7 +170,7 @@ class PyBulletThrowEnv:
             obs, *_ = self.env.step(pid(obs[0], target, zero))
 
         sensor = LoomingSensor(noise_std=sensor_noise, rng=rng)
-        circuit = LoomingEscapeCircuit(params) if params is not None else None
+        circuit = make_circuit(params)  # fly circuit or engineering baseline
         escape_dir = np.zeros(3)
         fire_pos = HOME.copy()
         t_escape = 0.0
@@ -244,7 +247,7 @@ _ENV: PyBulletThrowEnv | None = None
 
 
 def run_episode(
-    params: LoomingParams | None,
+    params: LoomingParams | Any | None,
     scenario: Scenario,
     sensor_noise: float = 0.0,
     rng: np.random.Generator | None = None,

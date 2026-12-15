@@ -1,3 +1,5 @@
+from dataclasses import asdict
+
 import numpy as np
 import pytest
 
@@ -76,3 +78,32 @@ def test_pfl3_turns_towards_goal(goal):
 
 def test_pfl3_goal_is_fixed_point():
     assert pfl3_yaw_rate(1.0, 1.0) == pytest.approx(0.0, abs=1e-9)
+
+
+def test_registry_round_trip_for_both_models():
+    from flydrone.circuits import TTCParams, decode, encode, load_params, make_circuit, model_of
+
+    for p in (LoomingParams(), TTCParams()):
+        model = model_of(p)
+        assert asdict(decode(model, encode(p))) == pytest.approx(asdict(p))
+        assert load_params(asdict(p)) == p
+        assert make_circuit(p).p is p
+
+
+def test_ttc_baseline_fires_on_collision_course_and_ignores_drift():
+    from flydrone.circuits import TTCBaselineCircuit, TTCParams
+
+    p = TTCParams(tau_threshold=0.5, bearing_rate_max=0.3, theta_min=0.02, tau_filter=0.02)
+    dt, radius, speed = 0.01, 0.2, 6.0
+    head_on = TTCBaselineCircuit(p)
+    drifting = TTCBaselineCircuit(p)
+    prev = None
+    fired = {"head_on": False, "drifting": False}
+    for k in range(150):
+        dist = 8.0 - speed * k * dt
+        theta = 2 * np.arcsin(min(radius / dist, 1.0))
+        dtheta = 0.0 if prev is None else (theta - prev) / dt
+        prev = theta
+        fired["head_on"] |= bool(head_on.step(theta, dtheta, 0.0, dt)["fired_now"])
+        fired["drifting"] |= bool(drifting.step(theta, dtheta, 1.0, dt)["fired_now"])
+    assert fired["head_on"] and not fired["drifting"]

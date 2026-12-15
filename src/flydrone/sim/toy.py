@@ -14,10 +14,12 @@ Simplifications (state these in the README):
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 
-from flydrone.circuits.looming import LoomingEscapeCircuit, LoomingParams
+from flydrone.circuits import make_circuit
+from flydrone.circuits.looming import LoomingParams
 from flydrone.sensing import LoomingSensor
 
 DRONE_RADIUS = 0.10  # m
@@ -89,7 +91,7 @@ def add_disturbances(sc: Scenario, rng: np.random.Generator) -> Scenario:
 
 
 def run_episode(
-    params: LoomingParams | None,
+    params: LoomingParams | Any | None,
     scenario: Scenario,
     dt: float = 0.01,
     kp: float = 8.0,
@@ -107,7 +109,7 @@ def run_episode(
     obj = scenario.obj_start.copy()
 
     sensor = LoomingSensor(noise_std=sensor_noise, rng=rng)
-    circuit = LoomingEscapeCircuit(params) if params is not None else None
+    circuit = make_circuit(params)  # fly circuit or engineering baseline
     escape_dir = np.zeros(3)
 
     collided = False

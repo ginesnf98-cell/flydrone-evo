@@ -13,13 +13,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from flydrone.circuits.looming import (
-    BOUNDS,
-    PARAM_NAMES,
-    LoomingParams,
-    from_unit_vector,
-    to_unit_vector,
-)
+from flydrone.circuits import MODELS, decode, encode, param_names
 from flydrone.fitness import episode_cost, summarize
 from flydrone.sim.toy import EpisodeResult, add_disturbances, make_scenario
 
@@ -57,25 +51,26 @@ def make_scenarios(seed: int, n: int):
     return scenarios
 
 
-def expand(x_free: np.ndarray, fixed: dict[str, float] | None) -> np.ndarray:
+def expand(x_free: np.ndarray, fixed: dict[str, float] | None, model: str = "fly") -> np.ndarray:
     """Insert fixed parameters (given in real units) into a vector of the free ones."""
     if not fixed:
         return np.asarray(x_free, dtype=float)
+    bounds = MODELS[model][1]
     full, it = [], iter(np.asarray(x_free, dtype=float))
-    for name in PARAM_NAMES:
+    for name in param_names(model):
         if name in fixed:
-            lo, hi = BOUNDS[name]
+            lo, hi = bounds[name]
             full.append((fixed[name] - lo) / (hi - lo))
         else:
             full.append(next(it))
     return np.array(full)
 
 
-def free_names(fixed: dict[str, float] | None) -> list[str]:
-    return [n for n in PARAM_NAMES if not fixed or n not in fixed]
+def free_names(fixed: dict[str, float] | None, model: str = "fly") -> list[str]:
+    return [n for n in param_names(model) if not fixed or n not in fixed]
 
 
-def run_batch(params: LoomingParams | None, seed: int, n: int, sim: str) -> list[EpisodeResult]:
+def run_batch(params, seed: int, n: int, sim: str) -> list[EpisodeResult]:
     run_episode = get_runner(sim)
     rng = np.random.default_rng(seed + 1)
     return [run_episode(params, s, sensor_noise=SENSOR_NOISE, rng=rng)
@@ -84,8 +79,8 @@ def run_batch(params: LoomingParams | None, seed: int, n: int, sim: str) -> list
 
 def evaluate(args) -> float:
     """Mean cost of the unit-cube vector ``x`` on ``n`` throws drawn from ``seed``."""
-    x, seed, n, sim, fixed = args
-    results = run_batch(from_unit_vector(expand(x, fixed)), seed, n, sim)
+    x, seed, n, sim, fixed, model = args
+    results = run_batch(decode(model, expand(x, fixed, model)), seed, n, sim)
     return float(np.mean([episode_cost(r) for r in results]))
 
 
@@ -97,7 +92,7 @@ def _run_chunk(args) -> list[EpisodeResult]:
 
 
 def test_report(
-    params: LoomingParams | None, seed: int, n: int, sim: str = "toy", pool=None
+    params, seed: int, n: int, sim: str = "toy", pool=None
 ) -> dict[str, float]:
     """Held-out metrics. With a pool, the throws are split into chunks run in parallel."""
     scenarios = make_scenarios(seed, n)
@@ -117,14 +112,15 @@ def run_cmaes(
     seed: int = 0,
     popsize: int | None = None,
     fixed: dict[str, float] | None = None,
-    x0: LoomingParams | None = None,
+    x0=None,
     log: Callable[[str], None] = print,
-) -> tuple[LoomingParams, list[tuple[int, float, float]]]:
+    model: str = "fly",
+) -> tuple[object, list[tuple[int, float, float]]]:
     """CMA-ES over the free parameters. Fresh throws each generation (less overfitting)."""
     import cma
 
-    start = to_unit_vector(x0 if x0 is not None else LoomingParams())
-    keep = [i for i, n in enumerate(PARAM_NAMES) if not fixed or n not in fixed]
+    start = encode(x0 if x0 is not None else MODELS[model][0]())
+    keep = [i for i, n in enumerate(param_names(model)) if not fixed or n not in fixed]
     opts = {"bounds": [0.0, 1.0], "seed": seed + 1, "verbose": -9}
     if popsize:
         opts["popsize"] = popsize
@@ -135,14 +131,14 @@ def run_cmaes(
     for gen in range(generations):
         xs = es.ask()
         gen_seed = 10_000 + seed * 1_000 + gen
-        costs = pool.map(evaluate, [(x, gen_seed, episodes, sim, fixed) for x in xs])
+        costs = pool.map(evaluate, [(x, gen_seed, episodes, sim, fixed, model) for x in xs])
         es.tell(xs, costs)
         history.append((gen, float(min(costs)), float(np.mean(costs))))
         log(f"gen {gen:3d}  best {min(costs):7.3f}  mean {np.mean(costs):7.3f}  "
             f"({time.time() - t0:5.0f}s)")
-    best = from_unit_vector(expand(es.result.xfavorite, fixed))
+    best = decode(model, expand(es.result.xfavorite, fixed, model))
     return best, history
 
 
-def params_dict(p: LoomingParams) -> dict[str, float]:
+def params_dict(p) -> dict[str, float]:
     return asdict(p)
