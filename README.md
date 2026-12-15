@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/cover.png" width="100%" alt="flydrone-evo: (a) looming threat, (b) the connectome-informed LPLC2/LC4 to Giant Fiber circuit, (c) real CMA-ES cost curve over 80 generations on the Crazyflie"></p>
+
 # flydrone-evo
 
 **Fruit-fly-brain-inspired escape reflex for a quadrotor, tuned with evolutionary algorithms.**
