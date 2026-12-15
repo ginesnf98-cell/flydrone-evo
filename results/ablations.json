@@ -1,0 +1,286 @@
+{
+  "full": [
+    {
+      "seed": 0,
+      "params": {
+        "w_size": 2.1833125220297966,
+        "w_speed": 0.37429870746841615,
+        "size_mid": 0.03149882705075545,
+        "size_slope": 45.16605765054371,
+        "opponency": 15.449313761988519,
+        "speed_scale": 0.05956569505881777,
+        "tau_gf": 0.09011641958721212,
+        "threshold": 1.3792080903397133,
+        "escape_accel": 2.983856705294255,
+        "escape_time": 0.9959799979382076
+      },
+      "metrics": {
+        "cost": 3.488853355518422,
+        "collision_rate": 0.014619883040935672,
+        "false_alarm_rate": 0.0031645569620253164,
+        "crash_rate": 0.0,
+        "mean_energy": 49.57706711036843,
+        "n_episodes": 1000.0
+      }
+    },
+    {
+      "seed": 1,
+      "params": {
+        "w_size": 2.729905434349664,
+        "w_speed": 1.9814902548233175,
+        "size_mid": 0.033123314508210336,
+        "size_slope": 10.942980431727246,
+        "opponency": 11.86235912136982,
+        "speed_scale": 1.6523756450421452,
+        "tau_gf": 0.19926786370703445,
+        "threshold": 0.8953901676147219,
+        "escape_accel": 3.0549422555236894,
+        "escape_time": 0.9998697088167106
+      },
+      "metrics": {
+        "cost": 3.8037914206414833,
+        "collision_rate": 0.017543859649122806,
+        "false_alarm_rate": 0.00949367088607595,
+        "crash_rate": 0.0,
+        "mean_energy": 51.475828412829664,
+        "n_episodes": 1000.0
+      }
+    },
+    {
+      "seed": 2,
+      "params": {
+        "w_size": 0.16101310387403883,
+        "w_speed": 2.8491745595155313,
+        "size_mid": 0.24952166214882196,
+        "size_slope": 22.367112059355705,
+        "opponency": 3.5197029874003825,
+        "speed_scale": 0.9872982128912299,
+        "tau_gf": 0.06540308612725372,
+        "threshold": 0.5203293633771231,
+        "escape_accel": 3.2844965777421447,
+        "escape_time": 0.9884277478648538
+      },
+      "metrics": {
+        "cost": 7.3122631056118115,
+        "collision_rate": 0.0043859649122807015,
+        "false_alarm_rate": 1.0,
+        "crash_rate": 0.0,
+        "mean_energy": 77.04526211223623,
+        "n_episodes": 1000.0
+      }
+    }
+  ],
+  "no_opponency": [
+    {
+      "seed": 0,
+      "params": {
+        "w_size": 2.6562843902273796,
+        "w_speed": 2.954288077562501,
+        "size_mid": 0.37629342120253906,
+        "size_slope": 25.947549214514392,
+        "opponency": 0.0,
+        "speed_scale": 0.06276028669235306,
+        "tau_gf": 0.08742233417176841,
+        "threshold": 1.4197951304938503,
+        "escape_accel": 2.6720975211839986,
+        "escape_time": 0.9550865978074823
+      },
+      "metrics": {
+        "cost": 7.874982140146819,
+        "collision_rate": 0.02631578947368421,
+        "false_alarm_rate": 1.0,
+        "crash_rate": 0.0,
+        "mean_energy": 58.29964280293638,
+        "n_episodes": 1000.0
+      }
+    },
+    {
+      "seed": 1,
+      "params": {
+        "w_size": 1.754544747754955,
+        "w_speed": 2.472234734722734,
+        "size_mid": 0.41344540621318304,
+        "size_slope": 41.69064439785787,
+        "opponency": 0.0,
+        "speed_scale": 1.5985053573066619,
+        "tau_gf": 0.00705541753540489,
+        "threshold": 0.3586728724686514,
+        "escape_accel": 4.13102564021245,
+        "escape_time": 0.9495716905080435
+      },
+      "metrics": {
+        "cost": 9.816125001205117,
+        "collision_rate": 0.02046783625730994,
+        "false_alarm_rate": 1.0,
+        "crash_rate": 0.0,
+        "mean_energy": 105.12250002410234,
+        "n_episodes": 1000.0
+      }
+    },
+    {
+      "seed": 2,
+      "params": {
+        "w_size": 2.884657473563217,
+        "w_speed": 2.9923526174505257,
+        "size_mid": 0.08038787664166454,
+        "size_slope": 4.381728579945753,
+        "opponency": 0.0,
+        "speed_scale": 4.149987247416562,
+        "tau_gf": 0.1726004741506132,
+        "threshold": 1.1291036850676734,
+        "escape_accel": 3.105026594427236,
+        "escape_time": 0.9971232411870232
+      },
+      "metrics": {
+        "cost": 7.112750753261569,
+        "collision_rate": 0.0029239766081871343,
+        "false_alarm_rate": 1.0,
+        "crash_rate": 0.0,
+        "mean_energy": 75.05501506523139,
+        "n_episodes": 1000.0
+      }
+    }
+  ],
+  "lplc2_only": [
+    {
+      "seed": 0,
+      "params": {
+        "w_size": 1.0351221023036015,
+        "w_speed": 0.0,
+        "size_mid": 0.07355890371582609,
+        "size_slope": 10.395604000262303,
+        "opponency": 4.440655879576535,
+        "speed_scale": 1.0780292159444274,
+        "tau_gf": 0.020135877302181297,
+        "threshold": 0.48407817033010836,
+        "escape_accel": 4.799689015515559,
+        "escape_time": 0.7596055435046616
+      },
+      "metrics": {
+        "cost": 4.205448208790266,
+        "collision_rate": 0.01608187134502924,
+        "false_alarm_rate": 0.0,
+        "crash_rate": 0.0,
+        "mean_energy": 62.10896417580529,
+        "n_episodes": 1000.0
+      }
+    },
+    {
+      "seed": 1,
+      "params": {
+        "w_size": 1.7257988044309065,
+        "w_speed": 0.0,
+        "size_mid": 0.060733748876541274,
+        "size_slope": 13.583632384903657,
+        "opponency": 12.785337530098742,
+        "speed_scale": 1.150500128955713,
+        "tau_gf": 0.07399530287851315,
+        "threshold": 0.698735313508717,
+        "escape_accel": 2.740546244221768,
+        "escape_time": 0.9891630133711119
+      },
+      "metrics": {
+        "cost": 4.07675631394775,
+        "collision_rate": 0.027777777777777776,
+        "false_alarm_rate": 0.0,
+        "crash_rate": 0.0,
+        "mean_energy": 43.535126278955,
+        "n_episodes": 1000.0
+      }
+    },
+    {
+      "seed": 2,
+      "params": {
+        "w_size": 2.9000691004983308,
+        "w_speed": 0.0,
+        "size_mid": 0.02230204396129839,
+        "size_slope": 36.09767987895975,
+        "opponency": 16.53396378596159,
+        "speed_scale": 3.5715412603729053,
+        "tau_gf": 0.06815860441762388,
+        "threshold": 2.0166858256794207,
+        "escape_accel": 2.1251025422235212,
+        "escape_time": 0.932572359093589
+      },
+      "metrics": {
+        "cost": 4.748881327167796,
+        "collision_rate": 0.049707602339181284,
+        "false_alarm_rate": 0.0,
+        "crash_rate": 0.0,
+        "mean_energy": 26.977626543355925,
+        "n_episodes": 1000.0
+      }
+    }
+  ],
+  "lc4_only": [
+    {
+      "seed": 0,
+      "params": {
+        "w_size": 0.0,
+        "w_speed": 1.4215907957239076,
+        "size_mid": 0.7745702708055502,
+        "size_slope": 35.971754681486416,
+        "opponency": 4.245174068403042,
+        "speed_scale": 0.4382808539861523,
+        "tau_gf": 0.03500424783512417,
+        "threshold": 0.3776853490078049,
+        "escape_accel": 3.091065914864452,
+        "escape_time": 0.9445462207168609
+      },
+      "metrics": {
+        "cost": 9.212246552423068,
+        "collision_rate": 0.03654970760233918,
+        "false_alarm_rate": 1.0,
+        "crash_rate": 0.0,
+        "mean_energy": 71.04493104846135,
+        "n_episodes": 1000.0
+      }
+    },
+    {
+      "seed": 1,
+      "params": {
+        "w_size": 0.0,
+        "w_speed": 1.008914761294574,
+        "size_mid": 0.7574942200501775,
+        "size_slope": 46.21176651365843,
+        "opponency": 3.694667765356028,
+        "speed_scale": 0.6799181397767511,
+        "tau_gf": 0.11737721135224743,
+        "threshold": 0.11189966648502087,
+        "escape_accel": 2.6891369064338426,
+        "escape_time": 0.9964371694549737
+      },
+      "metrics": {
+        "cost": 8.230291304927958,
+        "collision_rate": 0.027777777777777776,
+        "false_alarm_rate": 1.0,
+        "crash_rate": 0.0,
+        "mean_energy": 63.405826098559146,
+        "n_episodes": 1000.0
+      }
+    },
+    {
+      "seed": 2,
+      "params": {
+        "w_size": 0.0,
+        "w_speed": 2.503167392210979,
+        "size_mid": 0.35303601531417916,
+        "size_slope": 7.580778567213084,
+        "opponency": 3.511640772910878,
+        "speed_scale": 0.3047411582006936,
+        "tau_gf": 0.046866507732883145,
+        "threshold": 1.0266263780581897,
+        "escape_accel": 3.005236681277527,
+        "escape_time": 0.9988959672212613
+      },
+      "metrics": {
+        "cost": 7.39055488614147,
+        "collision_rate": 0.008771929824561403,
+        "false_alarm_rate": 1.0,
+        "crash_rate": 0.0,
+        "mean_energy": 72.61109772282938,
+        "n_episodes": 1000.0
+      }
+    }
+  ]
+}

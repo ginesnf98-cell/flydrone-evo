@@ -3,36 +3,77 @@
 **Fruit-fly-brain-inspired escape reflex for a quadrotor, tuned with evolutionary algorithms.**
 
 [![CI](https://github.com/ginesnf98-cell/flydrone-evo/actions/workflows/ci.yml/badge.svg)](https://github.com/ginesnf98-cell/flydrone-evo/actions/workflows/ci.yml)
-![status](https://img.shields.io/badge/status-week%201%20of%204-orange)
+![status](https://img.shields.io/badge/status-weekend%203%20of%204-yellow)
 
-![Toy simulator demo](results/toy_demo.gif)
+![PyBullet demo: PID only vs PID + evolved circuit](results/pybullet_demo.gif)
+
+*Crazyflie 2.x in PyBullet (gym-pybullet-drones), slowed down 2×. Blue sphere = the drone's
+collision radius, red = the thrown object. Left: the PID autopilot alone. Right: the same
+autopilot plus the evolved fly-inspired escape circuit, which dodges the threat and ignores
+the near miss.*
 
 A fruit fly escapes a looming swatter in tens of milliseconds using a tiny, well-mapped
 circuit: two types of visual neurons (LPLC2, LC4) feed one command neuron (the Giant Fiber),
 which triggers takeoff. This project copies that **circuit structure** onto a drone, then lets
 **CMA-ES** tune its free parameters in simulation.
 
-## Results so far (toy simulator)
+## Results
 
 Held-out test on 1000 random throws never seen during evolution (~70% on a collision course,
-the rest near misses that should be ignored). Reproduce with `python scripts/evolve.py`
-(~1 min on a 4-core laptop, no GPU).
+the rest near misses that should be ignored), on the **Crazyflie 2.x model of
+gym-pybullet-drones** with its built-in cascaded PID as the autopilot. Reproduce with
+`python scripts/evolve.py --sim pybullet --generations 80` (~65 min on a 4-core laptop, no GPU).
 
-| Controller | Collisions (threats) | False alarms (near misses) | Mean effort | Cost ↓ |
-|---|---|---|---|---|
-| Hover controller only | 100.0% | 0.0% | 0.0 | 68.40 |
-| Hand-tuned circuit | 8.8% | 96.8% | 43.2 | 11.22 |
-| **Evolved circuit** | **1.5%** | **0.6%** | 49.7 | **3.50** |
+| Controller | Collisions (threats) | False alarms (near misses) | Crashes | Mean effort | Cost ↓ |
+|---|---|---|---|---|---|
+| PID autopilot only | 100.0% | 0.0% | 0.0% | 0.0 | 68.40 |
+| Hand-tuned circuit | 21.5% | 98.4% | 2.0% | 199.1 | 29.57 |
+| Circuit evolved in the toy sim, **unchanged** | 1.2% | 0.6% | 0.8% | 95.3 | 5.68 |
+| **Circuit evolved on the Crazyflie** | **0.0%** | 9.5% | **0.0%** | **25.2** | **1.56** |
 
-**Finding:** looming size and speed alone cannot tell "about to hit me" from "will pass close
-by", so the hand-tuned circuit dodges almost everything. Evolution pushed the
-*radial-motion-opponency* term (sideways drift of the object inhibits LPLC2) close to its upper
-bound: the same mechanism that makes real LPLC2 neurons ultra-selective for looming
-(Klapoetke et al. 2017).
+**Findings**
 
-> ⚠️ These numbers come from a deliberately simple point-mass simulator (see
-> [limitations](#limitations)). Next step: the same circuit in
-> [gym-pybullet-drones](https://github.com/learnsyslab/gym-pybullet-drones).
+1. **Radial motion opponency is what removes false alarms.** Looming size and speed alone
+   cannot tell "about to hit me" from "will pass close by", so the hand-tuned circuit dodges
+   almost everything. Evolution pushes the opponency term (sideways drift of the object
+   inhibits LPLC2) close to the top of its range (15 and 19 out of 20) in both simulators: the
+   mechanism that makes real LPLC2 neurons ultra-selective for looming (Klapoetke et al.
+   2017). The ablations below confirm it: every variant without opponency fires on 100% of near misses.
+2. **The toy-simulator solution transfers.** Parameters evolved on a point mass in ~1 minute
+   still dodge 98.8% of threats on the rigid-body Crazyflie with attitude dynamics and a real
+   cascaded PID.
+3. **The real drone dynamics change the optimal manoeuvre.** On the Crazyflie, a short and
+   strong escape makes the PID brake hard at the end point and the drone can lose altitude
+   and hit the ground (2% of hand-tuned episodes). Evolution found a gentle, long escape
+   (1.8 m/s² for 0.9 s instead of 6 m/s² for 0.4 s) that is safer and uses 8× less effort,
+   at the price of a few more false alarms.
+
+### Ablations (toy simulator)
+
+Each variant evolved with the same budget (60 generations × 40 throws) and 3 evolution
+seeds (mean ± std), tested on the same 1000 held-out throws (`scripts/ablations.py`):
+
+| Variant | Collisions (threats) | False alarms (near misses) | Cost ↓ |
+|---|---|---|---|
+| Full circuit (LPLC2 + LC4 + opponency) | 1.2% ± 0.6% | 33.8% ± 46.8% | 4.87 ± 1.73 |
+| No radial-motion opponency | 1.7% ± 1.0% | 100.0% ± 0.0% | 8.27 ± 1.14 |
+| LPLC2 only (size, with opponency) | 3.1% ± 1.4% | 0.0% ± 0.0% | 4.34 ± 0.29 |
+| LC4 only (expansion speed) | 2.4% ± 1.2% | 100.0% ± 0.0% | 8.28 ± 0.74 |
+
+Opponency is necessary for selectivity; adding the LC4 speed channel lowers collisions further.
+The large spread of the full circuit is honest: 2 of 3 seeds found the selective solution
+(≤0.9% false alarms), one got stuck in the "always escape" local optimum. Evolution of this
+landscape is not yet reliable; restarts (or more throws per evaluation) would help.
+
+### Safety vs effort (NSGA-II)
+
+![Pareto front](results/pareto.png)
+
+Multi-objective evolution (`scripts/pareto.py`, pymoo NSGA-II) gives the whole trade-off
+between collisions and control effort instead of a single weighted answer. False alarms stay
+near zero along the front: the selective, opponency-based solutions dominate.
+
+> ⚠️ All numbers are from simulation. Limits are listed [below](#limitations).
 
 ## How it works
 
@@ -44,7 +85,7 @@ flowchart LR
     L --> G((Giant Fiber<br/>leaky integrator + threshold))
     C --> G
     G -->|fires| E[Escape manoeuvre<br/>sideways + up]
-    P[Hover PD controller] --> M[Drone]
+    P[Autopilot<br/>PID position hold] --> M[Drone]
     E --> M
     CMA[CMA-ES] -. tunes 10 parameters .-> L & C & G & E
 ```
@@ -76,10 +117,22 @@ git clone https://github.com/ginesnf98-cell/flydrone-evo.git
 cd flydrone-evo
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,evo,viz]"
-pytest                                   # 16 tests, < 2 s
-python scripts/evolve.py --workers 4     # evolve + held-out table -> results/
-python scripts/render_toy_gif.py         # results/toy_demo.gif
+pytest                                   # toy-sim tests, a few seconds
+python scripts/evolve.py --workers 4     # evolve on the toy sim (~1 min) -> results/
+python scripts/ablations.py --seeds 3    # ablation table (~20 min)
+python scripts/pareto.py                 # NSGA-II front -> results/pareto.png
 ```
+
+On the PyBullet Crazyflie (after installing gym-pybullet-drones, see
+[docs/SETUP_WINDOWS.md](docs/SETUP_WINDOWS.md)):
+
+```bash
+python scripts/evolve.py --sim pybullet --generations 80 --out results/pybullet \
+    --transfer-params results/best_params.json
+python scripts/render_pybullet_gif.py    # results/pybullet_demo.gif (CPU renderer)
+```
+
+The toy-sim demo (top-down view) is in [results/toy_demo.gif](results/toy_demo.gif).
 
 ## Repository layout
 
@@ -89,24 +142,30 @@ src/flydrone/
   circuits/looming.py   LPLC2 + LC4 -> Giant Fiber escape circuit
   circuits/heading.py   EPG -> PFL3 goal-directed steering (central complex)
   sim/toy.py            fast point-mass simulator used for tests and prototyping
+  sim/pybullet_env.py   Crazyflie 2.x in gym-pybullet-drones, same interface
   fitness.py            cost function shared by all optimisers
-scripts/                evolve.py, render_toy_gif.py, fetch_connectome.py
+  evolution.py          CMA-ES loop, held-out tests, fixed-parameter ablations
+scripts/                evolve.py, ablations.py, pareto.py, render_*_gif.py,
+                        fetch_connectome.py
 tests/                  pytest suite (run in CI on every push)
 docs/PLAN.md            4-weekend roadmap
 ```
 
 ## Limitations
 
-- Point-mass drone with actuator lag; no attitude dynamics, no aerodynamics.
-- Thrown objects fly straight at constant speed.
-- Vision is ideal geometry plus small noise, not a camera.
-- One escape per episode; no recovery behaviour beyond the hover controller.
+- PyBullet: rigid-body Crazyflie with motor thrust/torque and attitude dynamics, but no
+  aerodynamic drag or downwash enabled; the toy sim is a point mass with actuator lag.
+- Thrown objects fly straight at constant speed and are not physics bodies; a hit is
+  detected geometrically (sphere of radius 10 cm around the drone).
+- Vision is ideal geometry plus small noise, not a camera: the circuit gets angular size,
+  expansion and drift directly. A real drone would need an event camera or optic flow.
+- One escape per episode; after it the drone holds its new position.
 
 ## Roadmap
 
-See [docs/PLAN.md](docs/PLAN.md). In short: port to gym-pybullet-drones (Crazyflie model),
-multi-objective evolution (NSGA-II: safety vs effort), connectome-derived weight priors,
-and the central-complex steering circuit.
+See [docs/PLAN.md](docs/PLAN.md). Done: toy sim, CMA-ES, port to gym-pybullet-drones,
+NSGA-II, ablations. Next: domain randomisation (wind, mass), connectome-derived weight priors
+(needs a free neuPrint token), and the central-complex steering circuit.
 
 ## Data and references
 
