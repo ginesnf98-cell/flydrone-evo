@@ -57,12 +57,21 @@ def main() -> None:
     ap.add_argument("--test-episodes", type=int, default=1000)
     ap.add_argument("--variants", nargs="*", default=list(VARIANTS))
     ap.add_argument("--out", type=Path, default=Path("results"))
+    ap.add_argument("--resume", action="store_true",
+                    help="keep the variants already in ablations.json and run only the rest")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
 
     raw: dict[str, list[dict]] = {}
+    saved = args.out / "ablations.json"
+    if args.resume and saved.exists():
+        raw = {k: v for k, v in json.loads(saved.read_text()).items()
+               if k in args.variants and len(v) == args.seeds}
+        print("resuming; already done:", ", ".join(raw) or "nothing", flush=True)
     with Pool(args.workers) as pool:
         for name in args.variants:
+            if name in raw:
+                continue
             raw[name] = []
             for seed in range(args.seeds):
                 print(f"== {name}, seed {seed}", flush=True)
@@ -85,8 +94,8 @@ def main() -> None:
         "| Variant | Collision rate (threats) | False alarms (near misses) | Crashes | Cost |",
         "|---|---|---|---|---|",
     ]
-    for name, runs in raw.items():
-        ms = [r["metrics"] for r in runs]
+    for name in args.variants:
+        ms = [r["metrics"] for r in raw[name]]
         lines.append(
             f"| {LABELS[name]} | {fmt([m['collision_rate'] for m in ms], True)} "
             f"| {fmt([m['false_alarm_rate'] for m in ms], True)} "
