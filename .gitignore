@@ -22,3 +22,7 @@ data/raw/
 
 # Secrets
 .env
+report/design-demos/
+report/informe-src.html
+report/build.py
+report/direction-approved.md

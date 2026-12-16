@@ -19,6 +19,9 @@ circuit: two types of visual neurons (LPLC2, LC4) feed one command neuron (the G
 which triggers takeoff. This project copies that **circuit structure** onto a drone, then lets
 **CMA-ES** tune its free parameters in simulation.
 
+> 📊 **Visual status report (Spanish):** [open it in the browser](https://htmlpreview.github.io/?https://github.com/ginesnf98-cell/flydrone-evo/blob/main/report/status-report.html)
+> · [single-file HTML](report/status-report.html) · [full-page screenshot](report/status-report.png)
+
 ## Results
 
 Held-out test on 1000 random throws never seen during evolution (~70% on a collision course,
