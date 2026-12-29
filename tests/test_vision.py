@@ -62,3 +62,24 @@ def test_toy_episode_runs_from_pixels():
     results = [run_episode(params, make_scenario(rng, True), rng=rng, eye=True)
                for _ in range(10)]
     assert sum(r.escaped for r in results) >= 8
+
+
+def test_more_pixels_see_the_object_earlier():
+    def first_seen(n):
+        eye, first = CompoundEye(np.random.default_rng(0), n_ommatidia=n), 0
+        for k in range(100):  # 0.15 m ball, 10 m away, 8 m/s
+            theta, *_ = eye.step(HOME, HOME + [10.0 - 8 * k * DT, 0, 0], 0.15, DT)
+            if theta > 0.02:
+                return k
+            first = k
+        return first
+
+    assert first_seen(6000) < first_seen(1500)
+
+
+def test_bearing_noise_makes_a_steady_object_seem_to_drift():
+    rng = np.random.default_rng(0)
+    for noise in (0.0, 0.002):
+        sensor = LoomingSensor(rng=rng, bearing_noise=noise)
+        drift = [sensor.step(HOME, HOME + [3.0, 0, 0], 0.1, DT)[2] for _ in range(50)]
+        assert (np.mean(drift) > 0.1) == (noise > 0)

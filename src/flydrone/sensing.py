@@ -34,8 +34,10 @@ def angular_size(distance: float, radius: float) -> float:
 class LoomingSensor:
     """Turns object/drone positions into (theta, dtheta, bearing) each step."""
 
-    def __init__(self, noise_std: float = 0.0, rng: np.random.Generator | None = None):
+    def __init__(self, noise_std: float = 0.0, rng: np.random.Generator | None = None,
+                 bearing_noise: float = 0.0):
         self.noise_std = noise_std
+        self.bearing_noise = bearing_noise  # rad, per axis; 0 = drift is measured perfectly
         self.rng = rng if rng is not None else np.random.default_rng()
         self._prev_theta: float | None = None
         self._prev_bearing: np.ndarray | None = None
@@ -58,6 +60,9 @@ class LoomingSensor:
         if self.noise_std > 0:
             theta = max(0.0, theta + float(self.rng.normal(0.0, self.noise_std)))
         bearing = rel / dist if dist > 1e-9 else np.zeros(3)
+        if self.bearing_noise > 0:
+            bearing = bearing + self.rng.normal(0.0, self.bearing_noise, 3)
+            bearing /= np.linalg.norm(bearing)
 
         dtheta = 0.0 if self._prev_theta is None else (theta - self._prev_theta) / dt
         if self._prev_bearing is None:

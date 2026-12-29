@@ -21,7 +21,7 @@ import numpy as np
 from flydrone.circuits import make_circuit
 from flydrone.circuits.looming import LoomingParams
 from flydrone.sensing import LoomingSensor
-from flydrone.vision import CompoundEye
+from flydrone.vision import N_OMMATIDIA, CompoundEye
 
 DRONE_RADIUS = 0.10  # m
 HOME = np.array([0.0, 0.0, 1.0])
@@ -91,6 +91,14 @@ def add_disturbances(sc: Scenario, rng: np.random.Generator) -> Scenario:
     return sc
 
 
+def make_sensor(eye: bool | int, sensor_noise: float, bearing_noise: float,
+                rng: np.random.Generator | None) -> CompoundEye | LoomingSensor:
+    """Pixel eye (``eye`` = True or the number of pixels) or exact geometry plus noise."""
+    if eye:
+        return CompoundEye(rng, n_ommatidia=N_OMMATIDIA if eye is True else int(eye))
+    return LoomingSensor(noise_std=sensor_noise, rng=rng, bearing_noise=bearing_noise)
+
+
 def run_episode(
     params: LoomingParams | Any | None,
     scenario: Scenario,
@@ -102,7 +110,8 @@ def run_episode(
     sensor_noise: float = 0.0,
     rng: np.random.Generator | None = None,
     record: bool = False,
-    eye: bool = False,
+    eye: bool | int = False,
+    bearing_noise: float = 0.0,
 ) -> EpisodeResult:
     """Simulate one throw. ``params=None`` means hover controller only (no reflex).
 
@@ -114,7 +123,7 @@ def run_episode(
     acc = np.zeros(3)
     obj = scenario.obj_start.copy()
 
-    sensor = CompoundEye(rng) if eye else LoomingSensor(noise_std=sensor_noise, rng=rng)
+    sensor = make_sensor(eye, sensor_noise, bearing_noise, rng)
     circuit = make_circuit(params)  # fly circuit or engineering baseline
     escape_dir = np.zeros(3)
 

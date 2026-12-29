@@ -39,10 +39,8 @@ from gym_pybullet_drones.utils.enums import DroneModel, Physics
 
 from flydrone.circuits import make_circuit
 from flydrone.circuits.looming import LoomingParams
-from flydrone.sensing import LoomingSensor
 from flydrone.sim.fast_crazyflie import FastCrazyflie
-from flydrone.sim.toy import DRONE_RADIUS, HOME, EpisodeResult, Scenario
-from flydrone.vision import CompoundEye
+from flydrone.sim.toy import DRONE_RADIUS, HOME, EpisodeResult, Scenario, make_sensor
 
 PYB_FREQ = 240  # Hz, physics
 CTRL_FREQ = 120  # Hz, PID + circuit (the toy sim ran at 100 Hz)
@@ -127,7 +125,8 @@ class PyBulletThrowEnv:
         record: bool = False,
         frames: list[np.ndarray] | None = None,
         frame_every: int = 4,
-        eye: bool = False,
+        eye: bool | int = False,
+        bearing_noise: float = 0.0,
         probe: Callable[..., None] | None = None,
     ) -> EpisodeResult:
         """Simulate one throw. ``params=None`` means PID hover only (no reflex).
@@ -156,7 +155,7 @@ class PyBulletThrowEnv:
         for _ in range(int(WARMUP_S / dt)):
             drone.step(target, zero)
 
-        sensor = CompoundEye(rng) if eye else LoomingSensor(noise_std=sensor_noise, rng=rng)
+        sensor = make_sensor(eye, sensor_noise, bearing_noise, rng)
         circuit = make_circuit(params)  # fly circuit or engineering baseline
         escape_dir = np.zeros(3)
         fire_pos = HOME.copy()
@@ -244,11 +243,12 @@ def run_episode(
     sensor_noise: float = 0.0,
     rng: np.random.Generator | None = None,
     record: bool = False,
-    eye: bool = False,
+    eye: bool | int = False,
+    bearing_noise: float = 0.0,
 ) -> EpisodeResult:
     """Drop-in replacement for :func:`flydrone.sim.toy.run_episode` (one env per process)."""
     global _ENV
     if _ENV is None:
         _ENV = PyBulletThrowEnv(gui=False)
     return _ENV.run_episode(params, scenario, sensor_noise=sensor_noise, rng=rng, record=record,
-                            eye=eye)
+                            eye=eye, bearing_noise=bearing_noise)

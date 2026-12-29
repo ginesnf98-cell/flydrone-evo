@@ -28,12 +28,13 @@ bright objects, or parallax of a nearby background.
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 import numpy as np
 
 from flydrone.sensing import angular_size
 
-N_OMMATIDIA = 1500
-SPACING = float(np.sqrt(4 * np.pi / N_OMMATIDIA))  # rad, ~5.2 degrees
+N_OMMATIDIA = 1500  # default: ~5.2 degrees apart, like a fruit fly
 PHOTON_NOISE = 0.01  # brightness units, per pixel and tick
 OBJECT_LUM = 0.10
 BACKGROUND_LUM = 0.60
@@ -55,16 +56,23 @@ def fibonacci_sphere(n: int) -> np.ndarray:
 
 
 # float32 throughout: accurate enough and about three times faster.
-_DIRS = fibonacci_sphere(N_OMMATIDIA).astype(np.float32)
-_DIRS_T = _DIRS.T.copy()
-_NEIGHBOURS = np.argsort(-(_DIRS @ _DIRS.T), axis=1)[:, :7]  # itself + 6 nearest
+@lru_cache(maxsize=4)
+def _layout(n: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+    """Directions, their transpose, each one's 7 nearest (with itself) and the spacing."""
+    dirs = fibonacci_sphere(n).astype(np.float32)
+    near = np.concatenate([np.argpartition(-(part @ dirs.T), 6, axis=1)[:, :7].copy()
+                           for part in np.array_split(dirs, max(1, n // 500))])
+    return dirs, dirs.T.copy(), near, float(np.sqrt(4 * np.pi / n))
 
 
 class CompoundEye:
     """Same ``step`` contract as LoomingSensor: ``(theta, dtheta, omega, bearing)``."""
 
     def __init__(self, rng: np.random.Generator | None = None,
-                 photon_noise: float = PHOTON_NOISE):
+                 photon_noise: float = PHOTON_NOISE,
+                 n_ommatidia: int = N_OMMATIDIA):
+        self.n = n_ommatidia
+        self.dirs, self._dirs_t, self._neighbours, self.spacing = _layout(n_ommatidia)
         self.rng = rng if rng is not None else np.random.default_rng()
         self.photon_noise = photon_noise
         # Random smooth panorama, different in every episode.
@@ -80,11 +88,11 @@ class CompoundEye:
         self._theta = 0.0
         self._drift = np.zeros(3)
         self._bearing = np.array([1.0, 0.0, 0.0])
-        self.off = np.zeros(N_OMMATIDIA, np.float32)
+        self.off = np.zeros(self.n, np.float32)
         self.image = self._static_bg
 
     def _background(self, rot: np.ndarray) -> np.ndarray:
-        waves = np.cos((self._waves @ rot).astype(np.float32) @ _DIRS_T + self._phases)
+        waves = np.cos((self._waves @ rot).astype(np.float32) @ self._dirs_t + self._phases)
         return BACKGROUND_LUM + (TEXTURE / 2) * waves.sum(axis=0)  # 8 cosines: std 2
 
     def render(self, rel: np.ndarray, radius: float, rot: np.ndarray | None) -> np.ndarray:
@@ -95,15 +103,15 @@ class CompoundEye:
             bg, rel_body = self._background(rot), rot.T @ rel
         dist = float(np.linalg.norm(rel))
         half = angular_size(dist, radius) / 2
-        cos_angle = _DIRS @ (rel_body / max(dist, 1e-9)).astype(np.float32)
-        seen = np.flatnonzero(cos_angle > np.cos(min(np.pi, half + SPACING / 2)))
+        cos_angle = self.dirs @ (rel_body / max(dist, 1e-9)).astype(np.float32)
+        seen = np.flatnonzero(cos_angle > np.cos(min(np.pi, half + self.spacing / 2)))
         angle = np.arccos(np.clip(cos_angle[seen], -1.0, 1.0))
         # Fraction of each pixel covered by the ball: a disc with an edge one pixel wide,
         # scaled down when the ball is smaller than a pixel so that its area is right.
-        cover = np.clip((half - angle) / SPACING + 0.5, 0.0, 1.0)
-        if half < SPACING / 2:
-            cover *= min(1.0, 3 * SPACING * half**2 / (half + SPACING / 2) ** 3)
-        image = self.rng.standard_normal(N_OMMATIDIA, dtype=np.float32)
+        cover = np.clip((half - angle) / self.spacing + 0.5, 0.0, 1.0)
+        if half < self.spacing / 2:
+            cover *= min(1.0, 3 * self.spacing * half**2 / (half + self.spacing / 2) ** 3)
+        image = self.rng.standard_normal(self.n, dtype=np.float32)
         image *= self.photon_noise
         image += bg
         image[seen] += (OBJECT_LUM - bg[seen]) * cover
@@ -124,9 +132,9 @@ class CompoundEye:
 
         # Only pixels that are active now or were a tick ago matter: far fewer than 1500.
         lit = np.flatnonzero(off)
-        peak = lit[np.argmax(off[_NEIGHBOURS[lit]].sum(axis=1))] if lit.size else 0
+        peak = lit[np.argmax(off[self._neighbours[lit]].sum(axis=1))] if lit.size else 0
         near = np.flatnonzero(off + prev_off)
-        field = near[_DIRS[near] @ _DIRS[peak] > FIELD_COS]
+        field = near[self.dirs[near] @ self.dirs[peak] > FIELD_COS]
         active = off[field]
         total = float(active.sum())
         if total <= 1e-6:
@@ -134,11 +142,11 @@ class CompoundEye:
             self._drift *= max(0.0, 1 - dt / TAU_DRIFT)
             return 0.0, dtheta, float(np.linalg.norm(self._drift)), self._bearing
 
-        dirs = _DIRS[field]
+        dirs = self.dirs[field]
         focus = active @ dirs
         focus = focus / np.linalg.norm(focus)
         contrast = BACKGROUND_LUM - OBJECT_LUM
-        theta = 2 * float(np.sqrt(total / contrast * SPACING**2 / np.pi))
+        theta = 2 * float(np.sqrt(total / contrast * self.spacing**2 / np.pi))
         dtheta = (theta - self._theta) / dt
         self._theta = theta
 

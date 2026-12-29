@@ -23,13 +23,13 @@ from PIL import Image  # noqa: E402
 from flydrone.circuits import load_params  # noqa: E402
 from flydrone.sim.pybullet_env import EYE_EVERY, PyBulletThrowEnv  # noqa: E402
 from flydrone.sim.toy import HOME, make_scenario  # noqa: E402
-from flydrone.vision import _DIRS  # noqa: E402
+from flydrone.vision import fibonacci_sphere  # noqa: E402
 
 BG, PANEL, INK, DIM, FIRE, DRIFT = "#0A0C0F", "#11151A", "#E8EDF2", "#A7B1BD", "#C6FF3D", "#FF6B4A"
 FOV = 75  # degrees shown around the ball's starting direction
 
 
-def record(env, params, scenario, seed):
+def record(env, params, scenario, seed, pixels):
     """Fly one throw; return the result and the eye's state at every image."""
     log = []
 
@@ -38,13 +38,13 @@ def record(env, params, scenario, seed):
                     out["v_gf"] / params.threshold, log[-1][4] if log and log[-1][4] is not None
                     else (len(log) if out["fired_now"] else None)))
 
-    r = env.run_episode(params, scenario, rng=np.random.default_rng(seed), eye=True, probe=probe)
+    r = env.run_episode(params, scenario, rng=np.random.default_rng(seed), eye=pixels, probe=probe)
     fired = next((i for i, x in enumerate(log) if x[4] is not None), None)
     end = len(log) if fired is None else fired + 60  # half a second of the escape is enough
     return r, log[:end:EYE_EVERY]
 
 
-def pick(env, params, seed):
+def pick(env, params, seed, pixels):
     """First dodged big threat and first ignored near miss."""
     rng = np.random.default_rng(seed)
     found = {}
@@ -52,7 +52,7 @@ def pick(env, params, seed):
         sc = make_scenario(rng)
         if sc.threat in found or sc.obj_radius < 0.2 or abs(sc.obj_start[2] - HOME[2]) > 1.5:
             continue
-        r, log = record(env, params, sc, i)
+        r, log = record(env, params, sc, i, pixels)
         if (sc.threat and r.escaped and not r.collided) or (not sc.threat and not r.escaped):
             found[sc.threat] = (sc, r, log)
         if len(found) == 2:
@@ -60,12 +60,12 @@ def pick(env, params, seed):
     raise RuntimeError("no suitable throws; try another --seed")
 
 
-def flat_view(scenario):
+def flat_view(scenario, dirs):
     """Azimuth/elevation (degrees) of every pixel, relative to where the ball starts."""
     d = scenario.obj_start - HOME
-    az = np.arctan2(_DIRS[:, 1], _DIRS[:, 0]) - np.arctan2(d[1], d[0])
+    az = np.arctan2(dirs[:, 1], dirs[:, 0]) - np.arctan2(d[1], d[0])
     az = np.degrees((az + np.pi) % (2 * np.pi) - np.pi)
-    el = np.degrees(np.arcsin(_DIRS[:, 2]))
+    el = np.degrees(np.arcsin(dirs[:, 2]))
     keep = (abs(az) < FOV) & (abs(el) < FOV * 0.62)
     return az[keep], el[keep], keep
 
@@ -76,11 +76,13 @@ def main() -> None:
     ap.add_argument("--params", type=Path, required=True, help="params JSON or study record")
     ap.add_argument("--out", type=Path, default=Path("results/eye_demo.gif"))
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--pixels", type=int, default=1500)
     args = ap.parse_args()
     d = json.loads(args.params.read_text())
     params = load_params(d.get("params", d))
+    dirs = fibonacci_sphere(args.pixels)
     env = PyBulletThrowEnv()
-    rows = pick(env, params, args.seed)
+    rows = pick(env, params, args.seed, args.pixels)
     env.close()
 
     plt.rcParams.update({"font.family": "DejaVu Sans", "text.color": INK, "font.size": 9})
@@ -90,8 +92,8 @@ def main() -> None:
                                           "top": 0.90, "bottom": 0.09})
     art = []
     for (sc, _, log), ax, name in zip(rows, axes, ("Collision course", "Near miss"), strict=True):
-        az, el, keep = flat_view(sc)
-        size = 40
+        az, el, keep = flat_view(sc, dirs)
+        size = 40 * 1500 / args.pixels
         a = ax[0].scatter(az, el, c=np.zeros(len(az)), s=size, cmap="gray", vmin=0, vmax=0.95, marker="h")
         b = ax[1].scatter(az, el, c=np.zeros(len(az)), s=size, cmap="inferno", vmin=0, vmax=0.4, marker="h")
         for x, title in zip(ax[:2], (f"{name}: what the eye sees", "OFF signal"), strict=True):

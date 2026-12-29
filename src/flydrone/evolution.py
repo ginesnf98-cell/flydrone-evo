@@ -18,7 +18,11 @@ from flydrone.circuits import MODELS, decode, encode, param_names
 from flydrone.fitness import episode_cost, summarize
 from flydrone.sim.toy import EpisodeResult, add_disturbances, make_scenario
 
-SIMS = ("toy", "pybullet", "toy-eye", "pybullet-eye")
+# "-noisy": the object's direction is measured with the same noise as its size (the plain
+# simulators measure drift perfectly, which makes near misses unrealistically easy to reject).
+# "-eye": vision from pixels, with the fruit fly's 1500 or with the given number.
+SIMS = ("toy", "pybullet", "toy-noisy", "pybullet-noisy", "toy-eye", "pybullet-eye",
+        "pybullet-eye6000")
 SENSOR_NOISE = 0.002  # rad, added to angular size during training and test
 TEST_SEED = 999_999  # held-out throws, never used during evolution
 
@@ -36,10 +40,15 @@ def set_disturbances(on: bool) -> None:
 def get_runner(sim: str) -> Callable[..., EpisodeResult]:
     """Return the ``run_episode`` function of the chosen simulator (imported lazily).
 
-    An ``-eye`` suffix ("toy-eye", "pybullet-eye") switches to pixel-based vision.
+    Suffixes change what the circuit sees, see SIMS.
     """
-    if sim.endswith("-eye"):
-        return partial(get_runner(sim.removesuffix("-eye")), eye=True)
+    if sim not in SIMS:
+        raise ValueError(f"unknown simulator {sim!r}")
+    sim, _, sight = sim.partition("-")
+    if sight == "noisy":
+        return partial(get_runner(sim), bearing_noise=SENSOR_NOISE)
+    if sight:
+        return partial(get_runner(sim), eye=int(sight.removeprefix("eye") or 0) or True)
     if sim == "toy":
         from flydrone.sim.toy import run_episode
     elif sim == "pybullet":

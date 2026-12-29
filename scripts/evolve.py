@@ -26,8 +26,11 @@ from flydrone.evolution import TEST_SEED, run_cmaes, test_report
 
 SIM_NAMES = {
     "toy": "toy simulator", "pybullet": "PyBullet Crazyflie simulator",
+    "toy-noisy": "toy simulator, noisy drift",
+    "pybullet-noisy": "PyBullet Crazyflie simulator, noisy drift",
     "toy-eye": "toy simulator, vision from pixels",
     "pybullet-eye": "PyBullet Crazyflie simulator, vision from pixels",
+    "pybullet-eye6000": "PyBullet Crazyflie simulator, vision from 6000 pixels",
 }
 
 
