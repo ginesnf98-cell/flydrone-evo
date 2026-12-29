@@ -34,5 +34,5 @@ so far. The plain sims measure drift without noise; prefer `pybullet-noisy` or
 from everything, because the drone needs ~0.55 s (see `results/eye_resolution/`).
 Open: finish `scripts/study.py` on several seeds and update README and report; connectome prior
 (needs a free neuPrint token from the owner); heading circuit (optional).
-Long PyBullet runs: log to ~/logs, run them from a clone, and keep the laptop lid open (a closed
-lid suspends the machine even when plugged in).
+Long PyBullet runs: log to ~/logs, run them from a clone, and keep the laptop open and plugged in
+(with the lid closed it suspended and lost 7 h on 2026-12-29).
