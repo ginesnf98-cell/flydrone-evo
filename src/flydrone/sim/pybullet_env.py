@@ -29,6 +29,7 @@ Requires Python >= 3.12 with ``gym-pybullet-drones`` installed (see docs/SETUP_W
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -127,11 +128,13 @@ class PyBulletThrowEnv:
         frames: list[np.ndarray] | None = None,
         frame_every: int = 4,
         eye: bool = False,
+        probe: Callable[..., None] | None = None,
     ) -> EpisodeResult:
         """Simulate one throw. ``params=None`` means PID hover only (no reflex).
 
         If ``frames`` is a list, CPU-rendered RGB frames are appended to it. With ``eye=True``
-        the looming signals come from the pixels of a body-fixed compound eye.
+        the looming signals come from the pixels of a body-fixed compound eye. ``probe`` is
+        called every tick as ``probe(sensor, signals, circuit_output, clearance)``.
         """
         drone = self.drone
         drone.reset()
@@ -173,7 +176,7 @@ class PyBulletThrowEnv:
             if circuit is not None:
                 if not eye:
                     theta, dtheta, omega, bearing = sensor.step(pos, obj, scenario.obj_radius, dt)
-                elif not escaped and k % EYE_EVERY == 0:  # afterwards the eye is not needed
+                elif k % EYE_EVERY == 0 and (probe or not escaped):  # not needed after firing
                     theta, dtheta, omega, bearing = sensor.step(
                         pos, obj, scenario.obj_radius, dt * EYE_EVERY, rot=drone.rotation())
                 out = circuit.step(theta, dtheta, omega, dt)
@@ -214,6 +217,8 @@ class PyBulletThrowEnv:
             if clearance <= 0.0 or crashed:
                 collided = True
 
+            if probe is not None and circuit is not None:
+                probe(sensor, (theta, dtheta, omega), out, clearance)
             if record:
                 traj.append(new_pos.copy())
                 obj_traj.append(obj.copy())
