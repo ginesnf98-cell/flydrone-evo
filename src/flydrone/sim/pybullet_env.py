@@ -17,6 +17,9 @@ What changes compared with the toy simulator:
   * Hitting the ground counts as a failure (``crashed``, also counted in ``collided``):
     a short, very strong escape makes the PID brake hard at the end point and the
     Crazyflie loses altitude, a limit the point-mass toy sim could not show.
+  * Every throw goes on for SETTLE_S after the toy simulator would stop. Without it,
+    evolution learns violent escapes whose crash comes just after the episode ends, and
+    circuits that fire at objects already flying away (``settle=0`` reproduces that).
 
 What stays simplified (stated in the README):
   * The thrown object flies straight at constant speed and is not a physics body;
@@ -46,6 +49,7 @@ PYB_FREQ = 240  # Hz, physics
 CTRL_FREQ = 120  # Hz, PID + circuit (the toy sim ran at 100 Hz)
 EYE_EVERY = 2  # control ticks per image: the pixel eye runs at 60 frames per second
 WARMUP_S = 0.5  # s of hover before the throw starts (motors spin up, PID settles)
+SETTLE_S = 2.0  # s flown on after the throw: does the drone recover, and stay calm?
 GROUND_Z = 0.05  # m, below this the drone counts as crashed
 
 
@@ -127,6 +131,7 @@ class PyBulletThrowEnv:
         frame_every: int = 4,
         eye: bool | int = False,
         bearing_noise: float = 0.0,
+        settle: float = SETTLE_S,
         probe: Callable[..., None] | None = None,
     ) -> EpisodeResult:
         """Simulate one throw. ``params=None`` means PID hover only (no reflex).
@@ -168,7 +173,7 @@ class PyBulletThrowEnv:
         traj, obj_traj = [], []
         prev_vel = drone.vel
 
-        for k in range(int(scenario.duration / dt)):
+        for k in range(int((scenario.duration + settle) / dt)):
             pos = drone.pos
             tgt, tvel = target, zero
 
@@ -245,10 +250,11 @@ def run_episode(
     record: bool = False,
     eye: bool | int = False,
     bearing_noise: float = 0.0,
+    settle: float = SETTLE_S,
 ) -> EpisodeResult:
     """Drop-in replacement for :func:`flydrone.sim.toy.run_episode` (one env per process)."""
     global _ENV
     if _ENV is None:
         _ENV = PyBulletThrowEnv(gui=False)
     return _ENV.run_episode(params, scenario, sensor_noise=sensor_noise, rng=rng, record=record,
-                            eye=eye, bearing_noise=bearing_noise)
+                            eye=eye, bearing_noise=bearing_noise, settle=settle)

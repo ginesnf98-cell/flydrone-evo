@@ -5,6 +5,7 @@
 Two measurements on the Crazyflie simulator, without any evolved circuit:
 
 * **needed**: an oracle fires a fixed time before impact; how often is the drone still hit?
+  (Whether it recovers from the escape afterwards is another matter: see flydrone.replay.)
 * **available**: with the drone just hovering, how well does the eye's drift signal separate
   threats from near misses at each moment before closest approach? (area under the ROC curve:
   0.5 = coin toss, 1 = perfect), for eyes with different numbers of pixels.
@@ -53,7 +54,7 @@ def needed(args) -> list:
     for s in make_scenarios(SEED, n):
         if s.threat:
             tick = round((s.duration - 0.8 - lead) / env.dt)
-            hits.append(env.run_episode(_Oracle(accel, time, tick), s).collided)
+            hits.append(env.run_episode(_Oracle(accel, time, tick), s, settle=0).collided)
     pe.make_circuit = original
     env.close()
     return [accel, time, lead, float(np.mean(hits))]

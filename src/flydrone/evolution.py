@@ -37,6 +37,16 @@ def set_disturbances(on: bool) -> None:
     DISTURBANCES = bool(on)
 
 
+def get_runner_kwargs(sim: str) -> dict[str, float]:
+    """What the suffix of ``sim`` changes in ``run_episode``."""
+    sight = sim.partition("-")[2]
+    if sight == "noisy":
+        return {"bearing_noise": SENSOR_NOISE}
+    if sight:
+        return {"eye": int(sight.removeprefix("eye") or 0) or True}
+    return {}
+
+
 def get_runner(sim: str) -> Callable[..., EpisodeResult]:
     """Return the ``run_episode`` function of the chosen simulator (imported lazily).
 
@@ -44,11 +54,8 @@ def get_runner(sim: str) -> Callable[..., EpisodeResult]:
     """
     if sim not in SIMS:
         raise ValueError(f"unknown simulator {sim!r}")
-    sim, _, sight = sim.partition("-")
-    if sight == "noisy":
-        return partial(get_runner(sim), bearing_noise=SENSOR_NOISE)
-    if sight:
-        return partial(get_runner(sim), eye=int(sight.removeprefix("eye") or 0) or True)
+    if kwargs := get_runner_kwargs(sim):
+        return partial(get_runner(sim.partition("-")[0]), **kwargs)
     if sim == "toy":
         from flydrone.sim.toy import run_episode
     elif sim == "pybullet":

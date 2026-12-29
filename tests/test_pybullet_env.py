@@ -13,7 +13,7 @@ from flydrone.sim.pybullet_env import PyBulletThrowEnv  # noqa: E402
 from flydrone.sim.toy import HOME, EpisodeResult, make_scenario  # noqa: E402
 
 # Escapes moderately: strong enough to dodge, gentle enough not to crash.
-REFLEX = LoomingParams(size_mid=0.08, threshold=0.6, escape_accel=6.0, escape_time=0.8,
+REFLEX = LoomingParams(size_mid=0.08, threshold=0.6, escape_accel=3.8, escape_time=0.55,
                        opponency=3.0)
 
 
@@ -89,3 +89,11 @@ def test_pixel_eye_dodges_on_the_crazyflie():
     results = [run(REFLEX, make_scenario(rng, True), rng=rng, eye=True) for _ in range(8)]
     assert sum(r.escaped for r in results) >= 7
     assert sum(r.collided for r in results) <= 4
+
+
+def test_a_crash_after_the_ball_has_passed_still_counts(env):
+    violent = LoomingParams(threshold=1e-9, escape_accel=5.0, escape_time=1.0)
+    throws = [make_scenario(np.random.default_rng(s), True) for s in range(6)]
+    without = [env.run_episode(violent, sc, settle=0.0) for sc in throws]
+    with_settle = [env.run_episode(violent, sc) for sc in throws]
+    assert sum(r.crashed for r in with_settle) > sum(r.crashed for r in without)
