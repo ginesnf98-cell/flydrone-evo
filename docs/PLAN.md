@@ -25,6 +25,8 @@ Goal: a recruiter understands the project in 2 minutes (GIF, results table, test
 - [x] Domain randomisation: object size/speed/direction, sensor noise, payload mass, steady wind (`--disturbances`, `scripts/robustness.py`)
 - [~] Ablations: no opponency; LPLC2 only; LC4 only done (`scripts/ablations.py`); connectome-ratio weights need the neuPrint token
 - [x] Repeatability: second evolution seed and warm start from the toy-evolved parameters
+- [x] Engineering baseline and pixel vision (`vision.py`, `scripts/eye_resolution.py`)
+- [~] Stricter fly-versus-rule study, several seeds (`scripts/study.py`: `pybullet-noisy`, `pybullet-eye6000`)
 - [ ] `scripts/fetch_connectome.py` → use LPLC2:LC4 synapse ratio as a prior; compare
 
 ## Weekend 4 — Polish (and optional extras)

@@ -27,9 +27,12 @@ Heavy jobs can go to Google Colab. Never suggest Isaac Lab or anything needing a
   small derived CSVs go in git. Never commit tokens (`NEUPRINT_APPLICATION_CREDENTIALS`).
 
 ## Next task
-Weekends 2-3 are done (PyBullet sim, CMA-ES, NSGA-II, ablations, wind/payload, warm start,
-engineering time-to-contact baseline: toy favours it, Crazyflie favours the fly circuit).
-Open items in `docs/PLAN.md`: connectome prior (needs a free neuPrint token from the owner),
-more ablation seeds on PyBullet (each variant ~65 min), looming from rendered pixels (biggest
-value), heading circuit (weekend 4 optional).
-Long PyBullet runs: log to ~/logs (a WSL auto-update can restart the VM and wipe /tmp).
+Weekends 2-3 are done, plus the time-to-contact baseline and pixel vision. Do not claim that the
+fly circuit beats the engineering rule: under the stricter protocol (`protocol.py`) it does not
+so far. The plain sims measure drift without noise; prefer `pybullet-noisy` or
+`pybullet-eye6000` for comparisons. With the fly-sized eye (`pybullet-eye`) everything escapes
+from everything, because the drone needs ~0.55 s (see `results/eye_resolution/`).
+Open: finish `scripts/study.py` on several seeds and update README and report; connectome prior
+(needs a free neuPrint token from the owner); heading circuit (optional).
+Long PyBullet runs: log to ~/logs, run them from a clone, and keep the laptop lid open (a closed
+lid suspends the machine even when plugged in).

@@ -86,7 +86,8 @@ seeds (mean ± std), tested on the same 1000 held-out throws (`scripts/ablations
 | LPLC2 only (size, with opponency) | 3.1% ± 1.4% | 0.0% ± 0.0% | 4.34 ± 0.29 |
 | LC4 only (expansion speed) | 2.4% ± 1.2% | 100.0% ± 0.0% | 8.28 ± 0.74 |
 
-Opponency is necessary for selectivity; adding the LC4 speed channel lowers collisions further.
+Opponency is necessary for selectivity. Whether the LC4 speed channel helps is unclear: fewer
+collisions, but a higher cost, and the difference is within the spread between seeds.
 The large spread of the full circuit is honest: 2 of 3 seeds found the selective solution
 (≤0.9% false alarms), one got stuck in the "always escape" local optimum. Evolution of this
 landscape is not yet reliable; restarts (or more throws per evaluation) would help.
@@ -135,13 +136,47 @@ instead of 10) and `scripts/evolve.py --model ttc` evolves it with the same budg
 | Crazyflie, seed 0 (80 gen.) | **1.56** (0.0% coll., 9.5% FA) | 5.98 (3.1% coll., 100% FA) |
 | Crazyflie, seed 1 (80 gen.) | **2.99** (3.7% coll., 0.0% FA) | 4.73 (6.4% coll., 0.0% FA) |
 
-The result flips with the simulator. With the clean point-mass dynamics the textbook rule is
-better and more reliable. On the Crazyflie, where the drone wobbles under its PID and the
-measured expansion rate is noisier, the fly's separate size and speed channels win on both
-seeds: τ divides by a small, noisy derivative, while LPLC2/LC4 add the two signals. Two seeds
-are not proof, but the honest summary is that evolution rediscovers the classic collision rule
-(LPLC2 opponency *is* the constant-bearing test) and the fly's way of computing it is the more
-robust one on a real airframe model. Results: `results/toy_ttc/`, `results/pybullet_ttc_seed*/`.
+On these runs the textbook rule wins in the toy simulator and the fly circuit on the Crazyflie.
+**An earlier version of this page explained that by the fly's separate size and speed channels.
+That explanation was wrong**, and the comparison itself was weak:
+
+- the evolved circuits had LC4, the speed channel, almost switched off;
+- several parameters had ended against their search limits;
+- both simulators use the same sensor noise, so "noisier on the Crazyflie" explained nothing;
+- drift was measured with **no noise at all**, which makes near misses too easy to reject.
+
+A stricter protocol (`src/flydrone/protocol.py`: wide log-scale ranges, 3 restarts, a separate
+validation set, the same 32,400 throws for every controller) already reverses the Crazyflie
+result on its first seed, still with noise-free drift (`results/study/pybullet/`):
+
+| Crazyflie, stricter protocol, seed 0 | Collisions | False alarms | Cost ↓ |
+|---|---|---|---|
+| Fly circuit (LPLC2 + LC4) | 1.0% | 51.6% | 4.26 |
+| Fly circuit without LC4 | 0.1% | 0.0% | 1.91 |
+| **Engineering rule** | 0.1% | 0.0% | **0.99** |
+
+So there is **no evidence so far that the fly's way of combining the signals beats the textbook
+rule**. What the fly does contribute is the idea both share: ignore what drifts sideways. More
+seeds, with noisy drift, are being run.
+
+### Seeing with pixels: how sharp must the eye be?
+
+`src/flydrone/vision.py` replaces the exact geometry by a compound eye: 1500 pixels spread over
+the sphere (~5° apart, like a fruit fly), photon noise, a textured background, and size,
+expansion, drift and bearing all computed from the image. With it, **every controller ends up
+escaping from everything**, the engineering rule included (100% false alarms, cost 5.9 to 6.2,
+one seed each, `results/study/pybullet-eye/`). `scripts/eye_resolution.py` shows why:
+
+![Time the drone needs against time the eye gives](results/eye_resolution/eye_resolution.png)
+
+- **Bottom:** with a gentle escape (3.8 m/s²) the drone must react about 0.55 s before impact.
+  A violent one (7 m/s²) buys 0.1 s more, but its effort costs about as much as a false alarm.
+- **Top:** at 0.6 s the ball typically covers about one pixel of a fly-sized eye, whose drift
+  signal separates threats from near misses poorly (AUC 0.76). With 6000 pixels (2.6° apart) it
+  reaches 0.93, and 12,000 add nothing more.
+
+A fly can afford blurry eyes because it takes off within milliseconds. A drone that needs half a
+second has to see further ahead: copying the circuit is not enough, the eye has to match the body.
 
 ### Safety vs effort (NSGA-II)
 
@@ -184,7 +219,7 @@ to avoid overfitting.
 | Radial motion opponency in LPLC2 | From the fly ([Klapoetke et al. 2017](https://doi.org/10.1038/nature24626)), modelled crudely as a drift penalty |
 | Weights, time constants, thresholds | **Not** measured: tuned by evolution. Connectome synapse counts can be used as a prior (`scripts/fetch_connectome.py`) |
 | Escape manoeuvre | Engineering choice (a fly jumps; a drone sidesteps) |
-| Vision | Exact geometry instead of rendered images (fast on CPU) |
+| Vision | Exact geometry (main results), or a [pixel compound eye](#seeing-with-pixels-how-sharp-must-the-eye-be) with fly-like spacing and OFF signals; no real optics or T4/T5 motion detectors |
 | Is the fly needed? | Compared with an engineering time-to-contact rule [above](#does-the-fly-help-an-engineering-baseline) |
 
 This is a **connectome-informed** controller, not a simulation of the fly brain.
@@ -203,6 +238,7 @@ pytest                                   # toy-sim tests, a few seconds
 python scripts/evolve.py --workers 4     # evolve on the toy sim (~1 min) -> results/
 python scripts/ablations.py --seeds 3    # ablation table (~20 min)
 python scripts/pareto.py                 # NSGA-II front -> results/pareto.png
+python scripts/study.py --sim toy-noisy  # fly circuit versus engineering rule, 5 seeds
 ```
 
 On the PyBullet Crazyflie (after installing gym-pybullet-drones, see
@@ -221,13 +257,16 @@ The toy-sim demo (top-down view) is in [results/toy_demo.gif](results/toy_demo.g
 ```
 src/flydrone/
   sensing.py            simulated looming features (θ, dθ/dt, drift)
+  vision.py             the same features computed from the pixels of a compound eye
   circuits/looming.py   LPLC2 + LC4 -> Giant Fiber escape circuit
+  circuits/ttc_baseline.py  engineering rule: time to contact + bearing rate
   circuits/heading.py   EPG -> PFL3 goal-directed steering (central complex)
   sim/toy.py            fast point-mass simulator used for tests and prototyping
   sim/pybullet_env.py   Crazyflie 2.x in gym-pybullet-drones, same interface
   fitness.py            cost function shared by all optimisers
   evolution.py          CMA-ES loop, held-out tests, fixed-parameter ablations
-scripts/                evolve.py, ablations.py, pareto.py, render_*_gif.py,
+  protocol.py           stricter protocol: restarts, validation set, wide ranges
+scripts/                evolve.py, study.py, eye_resolution.py, ablations.py, pareto.py, render_*_gif.py,
                         fetch_connectome.py
 tests/                  pytest suite (run in CI on every push)
 docs/PLAN.md            4-weekend roadmap
@@ -239,14 +278,16 @@ docs/PLAN.md            4-weekend roadmap
   aerodynamic drag or downwash enabled; the toy sim is a point mass with actuator lag.
 - Thrown objects fly straight at constant speed and are not physics bodies; a hit is
   detected geometrically (sphere of radius 10 cm around the drone).
-- Vision is ideal geometry plus small noise, not a camera: the circuit gets angular size,
-  expansion and drift directly. A real drone would need an event camera or optic flow.
+- The main results use ideal geometry: noise on the angular size only, none on the drift.
+- The pixel eye sees one dark ball in front of a distant background: no other moving objects,
+  bright objects or parallax. Tilting during the escape makes the background itself look like
+  motion, which does not matter here only because the reflex fires once.
 - One escape per episode; after it the drone holds its new position.
 
 ## Roadmap
 
-See [docs/PLAN.md](docs/PLAN.md). Done: toy sim, CMA-ES, port to gym-pybullet-drones,
-NSGA-II, ablations. Next: domain randomisation (wind, mass), connectome-derived weight priors
+See [docs/PLAN.md](docs/PLAN.md). Done: toy sim, CMA-ES, port to gym-pybullet-drones, pixel vision,
+NSGA-II, ablations, wind and payload. Next: connectome-derived weight priors
 (needs a free neuPrint token), and the central-complex steering circuit.
 
 ## Data and references
