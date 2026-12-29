@@ -24,6 +24,12 @@ which triggers takeoff. This project copies that **circuit structure** onto a dr
 
 ## Results
 
+> 🔧 **Being re-run (29 Dec 2026).** The Crazyflie simulator used to stop 0.8 s after the ball had
+> passed, so a drone that crashed just after dodging counted as safe. The main circuit still
+> never crashes when it flies 2.5 s longer, but its false alarms rise from 10% to 21%. The
+> circuits trained with wind or started from the toy simulator **do crash** (in 67% and 64% of
+> the throws). Every Crazyflie number below comes from before this fix.
+
 Held-out test on 1000 random throws never seen during evolution (~70% on a collision course,
 the rest near misses that should be ignored), on the **Crazyflie 2.x model of
 gym-pybullet-drones** with its built-in cascaded PID as the autopilot. Reproduce with
