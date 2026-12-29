@@ -8,7 +8,7 @@ Simplifications (state these in the README):
   * The drone is a point mass with a first-order actuator lag and an
     acceleration limit; attitude dynamics are ignored.
   * The object flies in a straight line at constant speed (no gravity/drag).
-  * Vision is replaced by exact geometry (see flydrone.sensing).
+  * Vision is exact geometry (flydrone.sensing) unless ``eye=True`` (flydrone.vision).
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ import numpy as np
 from flydrone.circuits import make_circuit
 from flydrone.circuits.looming import LoomingParams
 from flydrone.sensing import LoomingSensor
+from flydrone.vision import CompoundEye
 
 DRONE_RADIUS = 0.10  # m
 HOME = np.array([0.0, 0.0, 1.0])
@@ -101,14 +102,19 @@ def run_episode(
     sensor_noise: float = 0.0,
     rng: np.random.Generator | None = None,
     record: bool = False,
+    eye: bool = False,
 ) -> EpisodeResult:
-    """Simulate one throw. ``params=None`` means hover controller only (no reflex)."""
+    """Simulate one throw. ``params=None`` means hover controller only (no reflex).
+
+    ``eye=True`` computes the looming signals from pixels (flydrone.vision) instead of from
+    exact geometry; ``sensor_noise`` is then unused, the noise is in the pixels.
+    """
     pos = HOME.copy()
     vel = np.zeros(3)
     acc = np.zeros(3)
     obj = scenario.obj_start.copy()
 
-    sensor = LoomingSensor(noise_std=sensor_noise, rng=rng)
+    sensor = CompoundEye(rng) if eye else LoomingSensor(noise_std=sensor_noise, rng=rng)
     circuit = make_circuit(params)  # fly circuit or engineering baseline
     escape_dir = np.zeros(3)
 
@@ -123,7 +129,8 @@ def run_episode(
         a_cmd = -kp * (pos - HOME) - kd * vel
 
         if circuit is not None:
-            theta, dtheta, omega, bearing = sensor.step(pos, obj, scenario.obj_radius, dt)
+            if not (eye and escaped):  # one reflex per throw: afterwards the eye is not needed
+                theta, dtheta, omega, bearing = sensor.step(pos, obj, scenario.obj_radius, dt)
             out = circuit.step(theta, dtheta, omega, dt)
             if out["fired_now"]:
                 escaped = True

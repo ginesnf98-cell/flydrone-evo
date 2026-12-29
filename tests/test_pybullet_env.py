@@ -51,3 +51,41 @@ def test_episode_is_deterministic_and_cost_finite(env):
     b = env.run_episode(REFLEX, s)
     assert a.collided == b.collided and a.energy == pytest.approx(b.energy)
     assert np.isfinite(episode_cost(a))
+
+
+def test_fast_drone_flies_like_the_library():
+    """Same motor commands and same path as CtrlAviary + DSLPIDControl during a dodge."""
+    from gym_pybullet_drones.control.DSLPIDControl import DSLPIDControl
+    from gym_pybullet_drones.envs.CtrlAviary import CtrlAviary
+    from gym_pybullet_drones.utils.enums import DroneModel, Physics
+
+    from flydrone.sim.fast_crazyflie import FastCrazyflie
+
+    def make():
+        return CtrlAviary(drone_model=DroneModel.CF2X, num_drones=1,
+                          initial_xyzs=np.array([[0.0, 0.0, 1.0]]), physics=Physics.PYB,
+                          pyb_freq=240, ctrl_freq=120, gui=False, user_debug_gui=False)
+
+    env, env_fast, pid = make(), make(), DSLPIDControl(drone_model=DroneModel.CF2X)
+    fast = FastCrazyflie(env_fast)
+    obs, _ = env.reset()
+    for k in range(180):
+        target = np.array([0.0, 0.0, 1.0]) if k < 40 else np.array([0.5, -0.3, 1.2])
+        vel = np.array([1.0, 0.0, 0.3]) if 40 <= k < 80 else np.zeros(3)
+        rpm, _, _ = pid.computeControlFromState(control_timestep=fast.dt, state=obs[0],
+                                                target_pos=target, target_vel=vel)
+        obs, *_ = env.step(rpm.reshape(1, 4))
+        fast.step(target, vel)
+    assert np.allclose(obs[0][0:3], fast.pos, atol=1e-9)
+    assert np.allclose(obs[0][10:13], fast.vel, atol=1e-9)
+    env.close()
+    env_fast.close()
+
+
+def test_pixel_eye_dodges_on_the_crazyflie():
+    from flydrone.sim.pybullet_env import run_episode as run
+
+    rng = np.random.default_rng(5)
+    results = [run(REFLEX, make_scenario(rng, True), rng=rng, eye=True) for _ in range(8)]
+    assert sum(r.escaped for r in results) >= 7
+    assert sum(r.collided for r in results) <= 4

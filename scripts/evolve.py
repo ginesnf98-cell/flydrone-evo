@@ -24,7 +24,11 @@ from flydrone import evolution
 from flydrone.circuits import MODELS, load_params
 from flydrone.evolution import TEST_SEED, run_cmaes, test_report
 
-SIM_NAMES = {"toy": "toy simulator", "pybullet": "PyBullet Crazyflie simulator"}
+SIM_NAMES = {
+    "toy": "toy simulator", "pybullet": "PyBullet Crazyflie simulator",
+    "toy-eye": "toy simulator, vision from pixels",
+    "pybullet-eye": "PyBullet Crazyflie simulator, vision from pixels",
+}
 
 
 def write_summary(rows: dict[str, dict[str, float]], n: int, sim: str) -> str:
@@ -46,7 +50,7 @@ def write_summary(rows: dict[str, dict[str, float]], n: int, sim: str) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--sim", choices=["toy", "pybullet"], default="toy")
+    ap.add_argument("--sim", choices=list(SIM_NAMES), default="toy")
     ap.add_argument("--model", choices=list(MODELS), default="fly",
                     help="fly = LPLC2/LC4/GF circuit; ttc = engineering time-to-contact baseline")
     ap.add_argument("--generations", type=int, default=60)

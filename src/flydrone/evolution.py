@@ -1,7 +1,7 @@
 """Shared evolution helpers: scenario sets, fitness evaluation, CMA-ES loop, held-out tests.
 
 Used by ``scripts/evolve.py``, ``scripts/ablations.py`` and ``scripts/pareto.py``. Every
-function that runs episodes takes ``sim`` ("toy" or "pybullet") and is picklable, so it
+function that runs episodes takes ``sim`` (see SIMS) and is picklable, so it
 can be sent to a ``multiprocessing.Pool``.
 """
 
@@ -10,6 +10,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from dataclasses import asdict
+from functools import partial
 
 import numpy as np
 
@@ -17,6 +18,7 @@ from flydrone.circuits import MODELS, decode, encode, param_names
 from flydrone.fitness import episode_cost, summarize
 from flydrone.sim.toy import EpisodeResult, add_disturbances, make_scenario
 
+SIMS = ("toy", "pybullet", "toy-eye", "pybullet-eye")
 SENSOR_NOISE = 0.002  # rad, added to angular size during training and test
 TEST_SEED = 999_999  # held-out throws, never used during evolution
 
@@ -32,7 +34,12 @@ def set_disturbances(on: bool) -> None:
 
 
 def get_runner(sim: str) -> Callable[..., EpisodeResult]:
-    """Return the ``run_episode`` function of the chosen simulator (imported lazily)."""
+    """Return the ``run_episode`` function of the chosen simulator (imported lazily).
+
+    An ``-eye`` suffix ("toy-eye", "pybullet-eye") switches to pixel-based vision.
+    """
+    if sim.endswith("-eye"):
+        return partial(get_runner(sim.removesuffix("-eye")), eye=True)
     if sim == "toy":
         from flydrone.sim.toy import run_episode
     elif sim == "pybullet":

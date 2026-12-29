@@ -21,7 +21,8 @@ What changes compared with the toy simulator:
 What stays simplified (stated in the README):
   * The thrown object flies straight at constant speed and is not a physics body;
     a hit is detected geometrically (sphere vs sphere of radius DRONE_RADIUS).
-  * Vision is exact geometry plus noise (flydrone.sensing), not a rendered camera.
+  * Vision is exact geometry plus noise (flydrone.sensing), or the 1500-pixel compound
+    eye of flydrone.vision with ``eye=True``.
 
 Requires Python >= 3.12 with ``gym-pybullet-drones`` installed (see docs/SETUP_WINDOWS.md).
 """
@@ -32,36 +33,21 @@ from typing import Any
 
 import numpy as np
 import pybullet as p
-from gym_pybullet_drones.control.DSLPIDControl import DSLPIDControl
 from gym_pybullet_drones.envs.CtrlAviary import CtrlAviary
 from gym_pybullet_drones.utils.enums import DroneModel, Physics
 
 from flydrone.circuits import make_circuit
 from flydrone.circuits.looming import LoomingParams
 from flydrone.sensing import LoomingSensor
+from flydrone.sim.fast_crazyflie import FastCrazyflie
 from flydrone.sim.toy import DRONE_RADIUS, HOME, EpisodeResult, Scenario
+from flydrone.vision import CompoundEye
 
 PYB_FREQ = 240  # Hz, physics
 CTRL_FREQ = 120  # Hz, PID + circuit (the toy sim ran at 100 Hz)
+EYE_EVERY = 2  # control ticks per image: the pixel eye runs at 60 frames per second
 WARMUP_S = 0.5  # s of hover before the throw starts (motors spin up, PID settles)
 GROUND_Z = 0.05  # m, below this the drone counts as crashed
-
-
-class _DisturbedAviary(CtrlAviary):
-    """CtrlAviary plus a steady external force on the drone body, applied every physics
-    substep: wind (horizontal push) and the weight of an unknown payload. The PID is not
-    told about either, as on a real drone."""
-
-    extra_force = np.zeros(3)  # N, world frame
-
-    def _physics(self, rpm, nth_drone):
-        super()._physics(rpm, nth_drone)
-        if np.any(self.extra_force):
-            pos, _ = p.getBasePositionAndOrientation(self.DRONE_IDS[nth_drone],
-                                                     physicsClientId=self.CLIENT)
-            p.applyExternalForce(self.DRONE_IDS[nth_drone], -1,
-                                 forceObj=self.extra_force.tolist(), posObj=pos,
-                                 flags=p.WORLD_FRAME, physicsClientId=self.CLIENT)
 
 
 def _segment_min_distance(rel0: np.ndarray, rel1: np.ndarray) -> float:
@@ -76,7 +62,7 @@ class PyBulletThrowEnv:
     """One Crazyflie hovering at ``HOME``. Reused across episodes (creating it is slow)."""
 
     def __init__(self, gui: bool = False):
-        self.env = _DisturbedAviary(
+        self.env = CtrlAviary(
             drone_model=DroneModel.CF2X,
             num_drones=1,
             initial_xyzs=HOME.reshape(1, 3),
@@ -88,8 +74,8 @@ class PyBulletThrowEnv:
             obstacles=False,
             user_debug_gui=False,
         )
-        self.ctrl = DSLPIDControl(drone_model=DroneModel.CF2X)
         self.dt = self.env.CTRL_TIMESTEP
+        self.drone = FastCrazyflie(self.env)  # same physics and PID, without the overhead
         self.client = self.env.getPyBulletClient()
 
     def close(self) -> None:
@@ -140,36 +126,34 @@ class PyBulletThrowEnv:
         record: bool = False,
         frames: list[np.ndarray] | None = None,
         frame_every: int = 4,
+        eye: bool = False,
     ) -> EpisodeResult:
         """Simulate one throw. ``params=None`` means PID hover only (no reflex).
 
-        If ``frames`` is a list, CPU-rendered RGB frames are appended to it.
+        If ``frames`` is a list, CPU-rendered RGB frames are appended to it. With ``eye=True``
+        the looming signals come from the pixels of a body-fixed compound eye.
         """
-        obs, _ = self.env.reset()
-        self.ctrl.reset()
+        drone = self.drone
+        drone.reset()
         m, g = self.env.M, self.env.G
-        self.env.extra_force = m * (np.asarray(scenario.wind_acc, dtype=float)
-                                    - np.array([0.0, 0.0, g * scenario.payload]))
+        # Wind and payload weight: a steady force the PID is not told about.
+        drone.extra_force = (m * (np.asarray(scenario.wind_acc, dtype=float)
+                                  - np.array([0.0, 0.0, g * scenario.payload]))).tolist()
         if frames is not None:
             ball = self._add_sphere(scenario.obj_radius, scenario.obj_start, [0.85, 0.2, 0.15, 1])
             # Translucent blue sphere = the drone's collision radius (the Crazyflie is tiny).
-            marker = self._add_sphere(DRONE_RADIUS, obs[0][0:3], [0.2, 0.4, 1.0, 0.35])
-            eye, look_at = self.camera_for(scenario)
+            marker = self._add_sphere(DRONE_RADIUS, drone.pos, [0.2, 0.4, 1.0, 0.35])
+            cam, look_at = self.camera_for(scenario)
 
         dt = self.dt
         target = HOME.copy()
         zero = np.zeros(3)
 
-        def pid(state: np.ndarray, tgt: np.ndarray, tvel: np.ndarray) -> np.ndarray:
-            rpm, _, _ = self.ctrl.computeControlFromState(
-                control_timestep=dt, state=state, target_pos=tgt, target_rpy=zero, target_vel=tvel)
-            return rpm.reshape(1, 4)
-
         # Warm-up: hover until the PID has settled; the object waits at its start point.
         for _ in range(int(WARMUP_S / dt)):
-            obs, *_ = self.env.step(pid(obs[0], target, zero))
+            drone.step(target, zero)
 
-        sensor = LoomingSensor(noise_std=sensor_noise, rng=rng)
+        sensor = CompoundEye(rng) if eye else LoomingSensor(noise_std=sensor_noise, rng=rng)
         circuit = make_circuit(params)  # fly circuit or engineering baseline
         escape_dir = np.zeros(3)
         fire_pos = HOME.copy()
@@ -180,15 +164,18 @@ class PyBulletThrowEnv:
         energy = 0.0
         min_clear = np.inf
         traj, obj_traj = [], []
-        prev_vel = obs[0][10:13].copy()
+        prev_vel = drone.vel
 
         for k in range(int(scenario.duration / dt)):
-            state = obs[0]
-            pos = state[0:3]
+            pos = drone.pos
             tgt, tvel = target, zero
 
             if circuit is not None:
-                theta, dtheta, omega, bearing = sensor.step(pos, obj, scenario.obj_radius, dt)
+                if not eye:
+                    theta, dtheta, omega, bearing = sensor.step(pos, obj, scenario.obj_radius, dt)
+                elif not escaped and k % EYE_EVERY == 0:  # afterwards the eye is not needed
+                    theta, dtheta, omega, bearing = sensor.step(
+                        pos, obj, scenario.obj_radius, dt * EYE_EVERY, rot=drone.rotation())
                 out = circuit.step(theta, dtheta, omega, dt)
                 if out["fired_now"]:
                     escaped = True
@@ -210,11 +197,11 @@ class PyBulletThrowEnv:
                     tgt = target
                     tvel = escape_dir * a * t_escape if out["escaping"] else zero
 
-            obs, *_ = self.env.step(pid(state, tgt, tvel))
+            drone.step(tgt, tvel)
 
-            new_pos, new_vel = obs[0][0:3], obs[0][10:13]
+            new_pos, new_vel = drone.pos, drone.vel
             acc = (new_vel - prev_vel) / dt
-            prev_vel = new_vel.copy()
+            prev_vel = new_vel
             energy += float(acc @ acc) * dt
 
             new_obj = obj + scenario.obj_vel * dt
@@ -234,7 +221,7 @@ class PyBulletThrowEnv:
                 self._move(ball, obj)
                 self._move(marker, new_pos)
                 if k % frame_every == 0 or collided:
-                    frames.append(self.camera_frame(eye, look_at))
+                    frames.append(self.camera_frame(cam, look_at))
             if collided:
                 break
 
@@ -252,9 +239,11 @@ def run_episode(
     sensor_noise: float = 0.0,
     rng: np.random.Generator | None = None,
     record: bool = False,
+    eye: bool = False,
 ) -> EpisodeResult:
     """Drop-in replacement for :func:`flydrone.sim.toy.run_episode` (one env per process)."""
     global _ENV
     if _ENV is None:
         _ENV = PyBulletThrowEnv(gui=False)
-    return _ENV.run_episode(params, scenario, sensor_noise=sensor_noise, rng=rng, record=record)
+    return _ENV.run_episode(params, scenario, sensor_noise=sensor_noise, rng=rng, record=record,
+                            eye=eye)
