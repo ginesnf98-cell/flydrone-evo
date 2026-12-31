@@ -3,7 +3,8 @@
     python scripts/render_mission_gif.py --out results/mission/mission.gif
 
 The mission shown is the first in which the drone without reflex is hit and the other one
-survives (every ball is drawn the same size). How often that happens is in results/mission/summary.md, not in this animation.
+survives (every ball is drawn the same size). How often that happens is in
+results/mission/summary.md, not in this animation.
 """
 
 from __future__ import annotations
