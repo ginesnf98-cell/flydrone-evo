@@ -1,6 +1,6 @@
 import numpy as np
 
-from flydrone.circuits import LoomingParams, TTCParams, make_circuit
+from flydrone.circuits import FilteredLoomingParams, LoomingParams, TTCParams, make_circuit
 from flydrone.replay import LEADS, Recording, firing_tick, score
 
 
@@ -21,6 +21,8 @@ def test_replay_fires_at_the_same_tick_as_the_circuits():
     rec = fake_recording()
     for params in (LoomingParams(size_mid=0.15, opponency=2.0, threshold=0.9),
                    LoomingParams(w_speed=0.0, size_mid=0.12, opponency=5.0, threshold=0.5),
+                   FilteredLoomingParams(size_mid=0.15, opponency=2.0, threshold=0.9,
+                                         tau_in=0.05, lc4_opponency=1.5),
                    TTCParams(tau_threshold=0.7, bearing_rate_max=0.6)):
         fast = firing_tick(params, rec)
         assert len(set(fast)) > 3

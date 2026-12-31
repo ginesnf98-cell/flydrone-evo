@@ -23,7 +23,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from flydrone.circuits import LoomingParams
+from flydrone.circuits import FilteredLoomingParams, LoomingParams
 from flydrone.evolution import SENSOR_NOISE, get_runner_kwargs, make_scenarios
 
 ESCAPE = {"escape_accel": 3.8, "escape_time": 0.55}  # the strongest tested that never crashed
@@ -118,11 +118,19 @@ def firing_tick(params, rec: Recording) -> np.ndarray:
     ticks, n, _ = rec.signals.shape
     theta, dtheta, omega = np.moveaxis(rec.signals, 2, 0)
     fired = np.full(n, -1)
+    if isinstance(p, FilteredLoomingParams):
+        k = dt / max(p.tau_in, dt)
+        smooth, now = np.empty((ticks, n, 2)), np.zeros((n, 2))
+        for i in range(ticks):
+            now += k * (rec.signals[i, :, 1:] - now)
+            smooth[i] = now
+        dtheta, omega = smooth[..., 0], smooth[..., 1]
     if isinstance(p, LoomingParams):
         z = np.clip(p.size_slope * (theta - p.size_mid) - p.opponency * omega, -60, 60)
         drive = p.w_size / (1 + np.exp(-z))
         if p.w_speed:
-            drive = drive + p.w_speed * np.tanh(np.maximum(dtheta, 0) / p.speed_scale)
+            lc4 = np.tanh(np.maximum(dtheta, 0) / p.speed_scale)
+            drive = drive + p.w_speed * lc4 / (1 + getattr(p, "lc4_opponency", 0.0) * omega)
         v, k = np.zeros(n), dt / p.tau_gf
         for i in range(ticks):
             v += k * (drive[i] - v)

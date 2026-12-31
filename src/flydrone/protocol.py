@@ -43,6 +43,10 @@ SPACES: dict[str, dict[str, tuple[float, float, bool]]] = {
         "threshold": (0.05, 5.0, True),
         **_ESCAPE,
     },
+    "fly_filtered": {
+        "tau_in": (0.005, 0.3, True),
+        "lc4_opponency": (0.0, 60.0, False),
+    },
     "ttc": {
         "tau_threshold": (0.05, 3.0, True),
         "bearing_rate_max": (0.005, 10.0, True),
@@ -51,6 +55,10 @@ SPACES: dict[str, dict[str, tuple[float, float, bool]]] = {
         **_ESCAPE,
     },
 }
+
+_FLY = SPACES["fly"]  # same ranges as the plain circuit; the escape stays last
+SPACES["fly_filtered"] = {**{k: v for k, v in _FLY.items() if k not in _ESCAPE},
+                          **SPACES["fly_filtered"], **_ESCAPE}
 
 
 @dataclass(frozen=True)
@@ -66,16 +74,23 @@ VARIANTS = {
     "fly_no_opponency": Variant("Fly circuit without opponency", "fly", (("opponency", 0.0),)),
     "ttc": Variant("Engineering rule (time to contact + bearing rate)", "ttc"),
 }
+# Used by scripts/fronts.py --why: what does the fly circuit lack, what makes the rule good?
+WHY_VARIANTS = {
+    "fly_smooth": Variant("Fly circuit + input filter", "fly_filtered", (("lc4_opponency", 0.0),)),
+    "fly_smooth_gated": Variant("Fly circuit + input filter + drift inhibits LC4", "fly_filtered"),
+    "ttc_raw": Variant("Engineering rule without its filter", "ttc", (("tau_filter", 0.005),)),
+}
+ALL_VARIANTS = {**VARIANTS, **WHY_VARIANTS}
 
 
 def free_params(variant: str) -> list[str]:
-    v = VARIANTS[variant]
+    v = ALL_VARIANTS[variant]
     return [k for k in SPACES[v.model] if k not in dict(v.fixed)]
 
 
 def decode(variant: str, x: np.ndarray):
     """Unit-cube vector of the free parameters -> parameter object."""
-    v = VARIANTS[variant]
+    v = ALL_VARIANTS[variant]
     values = dict(v.fixed)
     for name, u in zip(free_params(variant), np.clip(x, 0.0, 1.0), strict=True):
         lo, hi, log = SPACES[v.model][name]
@@ -84,7 +99,7 @@ def decode(variant: str, x: np.ndarray):
 
 
 def encode(variant: str, params) -> np.ndarray:
-    v, d = VARIANTS[variant], asdict(params)
+    v, d = ALL_VARIANTS[variant], asdict(params)
     out = []
     for name in free_params(variant):
         lo, hi, log = SPACES[v.model][name]
@@ -106,7 +121,7 @@ def evolve(pool, variant: str, sim: str, seed: int, restarts: int = 3, generatio
     rng = np.random.default_rng(1_000 + seed)
     runs = []
     for r in range(restarts):
-        x0 = (encode(variant, MODELS[VARIANTS[variant].model][0]()) if r == 0
+        x0 = (encode(variant, MODELS[ALL_VARIANTS[variant].model][0]()) if r == 0
               else rng.uniform(0.1, 0.9, len(free_params(variant))))
         es = cma.CMAEvolutionStrategy(x0, 0.25, {
             "bounds": [0.0, 1.0], "seed": 1 + seed * 100 + r, "popsize": popsize, "verbose": -9})

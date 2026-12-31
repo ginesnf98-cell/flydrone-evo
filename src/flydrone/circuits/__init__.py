@@ -2,6 +2,7 @@
 
 Models:
     "fly"  LPLC2 + LC4 -> Giant Fiber circuit (flydrone.circuits.looming), 10 parameters
+    "fly_filtered"  the same circuit with smoothed inputs and drift-inhibited LC4, 12
     "ttc"  engineering baseline: time to contact + bearing-rate gate (ttc_baseline), 6
 """
 
@@ -15,6 +16,8 @@ import numpy as np
 from flydrone.circuits import looming, ttc_baseline
 from flydrone.circuits.heading import HeadingParams, pfl3_yaw_rate
 from flydrone.circuits.looming import (
+    FilteredLoomingCircuit,
+    FilteredLoomingParams,
     LoomingEscapeCircuit,
     LoomingParams,
     from_unit_vector,
@@ -24,13 +27,14 @@ from flydrone.circuits.ttc_baseline import TTCBaselineCircuit, TTCParams
 
 MODELS: dict[str, tuple[type, dict[str, tuple[float, float]], type]] = {
     "fly": (LoomingParams, looming.BOUNDS, LoomingEscapeCircuit),
+    "fly_filtered": (FilteredLoomingParams, looming.FILTERED_BOUNDS, FilteredLoomingCircuit),
     "ttc": (TTCParams, ttc_baseline.BOUNDS, TTCBaselineCircuit),
 }
 
 
 def model_of(params: Any) -> str:
     for name, (cls, _, _) in MODELS.items():
-        if isinstance(params, cls):
+        if type(params) is cls:
             return name
     raise TypeError(f"unknown parameter type {type(params).__name__}")
 
@@ -72,6 +76,8 @@ def load_params(d: dict[str, float]) -> Any:
 
 __all__ = [
     "MODELS",
+    "FilteredLoomingCircuit",
+    "FilteredLoomingParams",
     "HeadingParams",
     "LoomingEscapeCircuit",
     "LoomingParams",

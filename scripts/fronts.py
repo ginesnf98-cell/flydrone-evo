@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from flydrone.evolution import TEST_SEED, test_report
-from flydrone.protocol import VARIANTS, decode, free_params
+from flydrone.protocol import ALL_VARIANTS, VARIANTS, decode, free_params
 from flydrone.replay import ESCAPE, outcomes, record, score
 
 SIGHTS = {"pybullet-noisy": "Geometry + noise", "pybullet-eye": "Eye, 1500 pixels (fly)",
@@ -28,7 +28,8 @@ SIGHTS = {"pybullet-noisy": "Geometry + noise", "pybullet-eye": "Eye, 1500 pixel
 BUDGETS = (0.02, 0.05, 0.10)  # collision rates at which false alarms are compared
 TRAIN_SEED = 424_242
 COLORS = {"fly": "#2b6cb0", "fly_no_lc4": "#2a9d8f", "fly_no_opponency": "#9a9a9a",
-          "ttc": "#d1495b"}
+          "ttc": "#d1495b", "fly_smooth": "#7b61c9", "fly_smooth_gated": "#e08a1e",
+          "ttc_raw": "#e7a0ab"}
 DATA: dict = {}  # filled before the pool is created, so forked workers inherit it
 
 
@@ -81,6 +82,9 @@ def main() -> None:
     ap.add_argument("--throws", type=int, default=1000)
     ap.add_argument("--popsize", type=int, default=60)
     ap.add_argument("--generations", type=int, default=80)
+    ap.add_argument("--variants", nargs="+", choices=list(ALL_VARIANTS), default=list(VARIANTS))
+    ap.add_argument("--reuse", type=Path, nargs="*", default=[],
+                    help="fronts.json files whose runs are added instead of evolved again")
     ap.add_argument("--workers", type=int, default=4)
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -92,8 +96,11 @@ def main() -> None:
                          for seed, hit in zip((TRAIN_SEED, TEST_SEED), hits, strict=True)]
             print("recorded", sim, flush=True)
     jobs = [(sim, v, s, args.popsize, args.generations)
-            for s in range(args.seeds) for sim in SIGHTS for v in VARIANTS]
-    runs = []
+            for s in range(args.seeds) for sim in SIGHTS for v in args.variants]
+    runs = [r for f in args.reuse for r in json.loads(f.read_text()) if r["seed"] < args.seeds]
+    old = {(r["sim"], r["variant"], r["seed"]) for r in runs}
+    jobs = [j for j in jobs if j[:3] not in old]
+    shown = {v: ALL_VARIANTS[v] for v in ALL_VARIANTS if v in {j[1] for j in jobs} | {o[1] for o in old}}
     with Pool(args.workers) as pool:
         for run in pool.imap_unordered(evolve, jobs):
             runs.append(run)
@@ -113,7 +120,7 @@ def main() -> None:
                       "| Controller | " + " | ".join(f"Budget {b:.0%}" for b in BUDGETS)
                       + " | 5% choice in the full simulator (seed 0) |",
                       "|---" * (len(BUDGETS) + 2) + "|"]
-            for v, info in VARIANTS.items():
+            for v, info in shown.items():
                 mine = [r for r in runs if (r["sim"], r["variant"]) == (sim, v)]
                 cells = []
                 for b in BUDGETS:
@@ -137,7 +144,7 @@ def main() -> None:
     grid = np.linspace(0, 0.3, 61)
     fig, axes = plt.subplots(1, 3, figsize=(12, 4.2), sharey=True)
     for ax, (sim, label) in zip(axes, SIGHTS.items(), strict=True):
-        for v, info in VARIANTS.items():
+        for v, info in shown.items():
             curves = []
             for r in runs:
                 if (r["sim"], r["variant"]) == (sim, v):

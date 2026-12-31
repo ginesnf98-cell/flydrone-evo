@@ -95,6 +95,9 @@ class LoomingEscapeCircuit:
         self.escape_left = 0.0
         self.fired = False
 
+    def _lc4(self, dtheta: float, omega: float) -> float:
+        return float(np.tanh(max(dtheta, 0.0) / self.p.speed_scale))  # expansion only
+
     def step(
         self, theta: float, dtheta: float, omega: float, dt: float
     ) -> dict[str, float | bool]:
@@ -102,7 +105,7 @@ class LoomingEscapeCircuit:
         p = self.p
         # Radial motion opponency: sideways drift of the object inhibits LPLC2.
         lplc2 = _sigmoid(p.size_slope * (theta - p.size_mid) - p.opponency * omega)
-        lc4 = float(np.tanh(max(dtheta, 0.0) / p.speed_scale))  # expansion only
+        lc4 = self._lc4(dtheta, omega)
         drive = p.w_size * lplc2 + p.w_speed * lc4
         self.v_gf += dt / p.tau_gf * (drive - self.v_gf)
 
@@ -121,3 +124,40 @@ class LoomingEscapeCircuit:
             "fired_now": fired_now,
             "escaping": escaping,
         }
+
+
+@dataclass
+class FilteredLoomingParams(LoomingParams):
+    """The fly circuit plus two changes, to find out what the plain one lacks.
+
+    Both are modelling choices, not measurements: neurons do integrate over time and are
+    inhibited divisively, but nobody measured these numbers in LPLC2 or LC4.
+    """
+
+    tau_in: float = 0.03  # s, low-pass on expansion and drift before LPLC2 and LC4
+    lc4_opponency: float = 0.0  # s/rad, divisive inhibition of LC4 by sideways drift
+
+
+FILTERED_BOUNDS = {**BOUNDS, "tau_in": (0.005, 0.3), "lc4_opponency": (0.0, 20.0)}
+
+
+class FilteredLoomingCircuit(LoomingEscapeCircuit):
+    """Same circuit fed with smoothed signals; LC4 can also be inhibited by drift."""
+
+    p: FilteredLoomingParams
+
+    def __init__(self, params: FilteredLoomingParams | None = None):
+        super().__init__(params if params is not None else FilteredLoomingParams())
+
+    def reset(self) -> None:
+        super().reset()
+        self.dtheta_f = self.omega_f = 0.0
+
+    def step(self, theta: float, dtheta: float, omega: float, dt: float):
+        k = dt / max(self.p.tau_in, dt)
+        self.dtheta_f += k * (dtheta - self.dtheta_f)
+        self.omega_f += k * (omega - self.omega_f)
+        return super().step(theta, self.dtheta_f, self.omega_f, dt)
+
+    def _lc4(self, dtheta: float, omega: float) -> float:
+        return super()._lc4(dtheta, omega) / (1.0 + self.p.lc4_opponency * omega)
