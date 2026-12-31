@@ -97,3 +97,17 @@ def test_a_crash_after_the_ball_has_passed_still_counts(env):
     without = [env.run_episode(violent, sc, settle=0.0) for sc in throws]
     with_settle = [env.run_episode(violent, sc) for sc in throws]
     assert sum(r.crashed for r in with_settle) > sum(r.crashed for r in without)
+
+
+def test_mission_compass_holds_course_and_reflex_keeps_it_alive(env):
+    from flydrone.circuits import TTCParams
+    from flydrone.sim.mission import fly_mission
+
+    reflex = TTCParams(tau_threshold=0.8, bearing_rate_max=0.45, theta_min=0.02, tau_filter=0.15,
+                       escape_accel=3.8, escape_time=0.55)
+    alone = [fly_mission(env, None, 1.0, s, 12.0) for s in range(6)]
+    dodging = [fly_mission(env, reflex, 1.0, s, 12.0, record=True) for s in range(6)]
+    assert sum(r.survived for r in dodging) > sum(r.survived for r in alone)
+    assert all(len(r.path) == len(r.fired) == len(r.ball_path) for r in dodging)
+    calm = fly_mission(env, None, 1.0, 0, 1.9)  # no ball is thrown before 2 s
+    assert calm.survived and calm.throws == 0
