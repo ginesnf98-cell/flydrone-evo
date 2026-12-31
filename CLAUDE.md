@@ -27,12 +27,16 @@ Heavy jobs can go to Google Colab. Never suggest Isaac Lab or anything needing a
   small derived CSVs go in git. Never commit tokens (`NEUPRINT_APPLICATION_CREDENTIALS`).
 
 ## Next task
-Weekends 2-3 are done, plus the time-to-contact baseline and pixel vision. Do not claim that the
-fly circuit beats the engineering rule: under the stricter protocol (`protocol.py`) it does not
-so far. The plain sims measure drift without noise; prefer `pybullet-noisy` or
-`pybullet-eye6000` for comparisons. With the fly-sized eye (`pybullet-eye`) everything escapes
-from everything, because the drone needs ~0.55 s (see `results/eye_resolution/`).
-Open: finish `scripts/study.py` on several seeds and update README and report; connectome prior
-(needs a free neuPrint token from the owner); heading circuit (optional).
+All four weekends are done except the connectome prior (needs a free neuPrint token from the owner).
+What the results say, so nobody claims more:
+- The fly circuit does not beat the engineering rule. With noisy geometry a filter plus drift
+  inhibition of LC4 makes them level; with the 6000-pixel eye the rule stays ahead and the reason
+  is unknown (`results/fronts/`).
+- Compare detectors by false alarms at equal collisions (`scripts/fronts.py`), not by the weighted
+  cost: "escape from everything" costs only ~4 points.
+- In missions the filtered fly circuit survives more (84% vs 68%) only until the rule fires 10%
+  earlier; then both reach 88% (`results/mission/margin.md`).
+- Episodes must keep flying after the throw (`SETTLE_S`), or evolution hides crashes.
+  `results/before_settle/` is outdated: never quote it.
 Long PyBullet runs: log to ~/logs, run them from a clone, and keep the laptop open and plugged in
 (with the lid closed it suspended and lost 7 h on 2026-12-29).

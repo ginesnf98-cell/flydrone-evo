@@ -160,7 +160,7 @@ def main() -> None:
     axes[0].set_ylabel("Near misses that trigger an escape (%)")
     fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncol=4, frameon=False,
                fontsize=9)
-    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    fig.tight_layout(rect=(0, 0.03 + 0.045 * (-(-len(shown) // 4)), 1, 1))
     fig.savefig(args.out / "fronts.png", dpi=130)
 
 

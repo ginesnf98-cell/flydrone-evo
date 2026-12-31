@@ -117,8 +117,13 @@ def main() -> None:
     fa = [100 * r["test_false_alarm_rate"] for r in rows]
     ax.plot(eff, col, "o-", color="#2b6cb0", label="NSGA-II front: collisions")
     ax.plot(eff, fa, "s--", color="#dd6b20", alpha=0.7, label="NSGA-II front: false alarms")
-    ax.plot(hand["mean_energy"], 100 * hand["collision_rate"], "kx", ms=9,
-            label="Hand-tuned circuit (collisions)")
+    if hand["mean_energy"] < 10 * max(eff):
+        ax.plot(hand["mean_energy"], 100 * hand["collision_rate"], "kx", ms=9,
+                label="Hand-tuned circuit (collisions)")
+    else:  # far off the scale: say so instead of squashing the front
+        ax.text(0.98, 0.5, f"Hand-tuned circuit (not shown):\n{hand['collision_rate']:.0%} "
+                f"collisions, effort {hand['mean_energy']:.0f}", transform=ax.transAxes,
+                ha="right", fontsize=8)
     if ref is not None:
         ax.plot(ref["mean_energy"], 100 * ref["collision_rate"], "*", color="#2f855a", ms=14,
                 label="CMA-ES best (collisions)")

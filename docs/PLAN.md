@@ -18,22 +18,24 @@ Goal: a recruiter understands the project in 2 minutes (GIF, results table, test
 - [x] Same `EpisodeResult` / `fitness.py` interface as the toy sim, so `evolve.py` works unchanged
 - [x] Record the demo with `getCameraImage` (CPU renderer) → `results/pybullet_demo.gif`
 
-## Weekend 3 — Evolution for real ✅ mostly done
+## Weekend 3 — Evolution for real ✅ done, except the connectome prior
 
-- [x] CMA-ES on the PyBullet version: 80 gen × 40 throws, ~65 min → 0% collisions, 9.5% false alarms
+- [x] CMA-ES on the PyBullet version: 80 gen × 40 throws → 0% collisions, 4.7% false alarms (corrected simulator)
 - [x] NSGA-II with pymoo: Pareto front of collision rate vs control effort (`scripts/pareto.py`)
 - [x] Domain randomisation: object size/speed/direction, sensor noise, payload mass, steady wind (`--disturbances`, `scripts/robustness.py`)
 - [~] Ablations: no opponency; LPLC2 only; LC4 only done (`scripts/ablations.py`); connectome-ratio weights need the neuPrint token
 - [x] Repeatability: second evolution seed and warm start from the toy-evolved parameters
 - [x] Engineering baseline and pixel vision (`vision.py`, `scripts/eye_resolution.py`)
-- [~] Stricter fly-versus-rule study, several seeds (`scripts/study.py`: `pybullet-noisy`, `pybullet-eye6000`)
+- [x] Fix: keep flying 2 s after each throw (evolution was hiding crashes); everything re-run
+- [x] Fly versus rule at equal collision rates, 5 seeds, and why the rule wins (`scripts/fronts.py`)
 - [ ] `scripts/fetch_connectome.py` → use LPLC2:LC4 synapse ratio as a prior; compare
 
 ## Weekend 4 — Polish (and optional extras)
 
-- [ ] README: PyBullet GIF on top, final table, Pareto plot, 3-command quickstart
-- [ ] Optional: EPG → PFL3 heading circuit (`circuits/heading.py`) flying to a goal
-      direction while keeping the escape reflex
+- [x] README: PyBullet GIF on top, final tables, plots, quickstart
+- [x] EPG → PFL3 heading circuit (`circuits/heading.py`) holding a course while keeping the
+      escape reflex (`scripts/mission.py`)
+- [ ] Find out why the rule stays ahead of the fly with the pixel eye
 - [ ] Optional: short write-up / blog post; pin the repo on GitHub
 
 ## If time runs out, cut in this order

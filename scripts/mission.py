@@ -2,8 +2,9 @@
 
     python scripts/mission.py --out results/mission
 
-Uses the detectors evolved by scripts/fronts.py for "Geometry + noise" (seed 0, 5% collision
-budget), unchanged: they were trained on a hovering drone and here it is travelling.
+Uses the detectors evolved by scripts/fronts.py for "Geometry + noise" (5% collision budget,
+evolution seed 0 unless told otherwise), unchanged: they were trained on a hovering drone and
+here it is travelling.
 """
 
 from __future__ import annotations
@@ -17,20 +18,21 @@ import numpy as np
 
 from flydrone.circuits import load_params
 
-MISSION_SEED = 31_000_000  # not used anywhere else
+MISSION_SEED = 32_000_000  # not used anywhere else
 
 
-def detectors(path: Path, budget: float = 0.05) -> dict:
+def detectors(path: Path, budget: float = 0.05, evolution: int = 0) -> dict:
     from fronts import choose
 
     runs = {(r["sim"], r["variant"], r["seed"]): r["front"] for r in json.loads(path.read_text())}
-    return {
-        "Compass only, no reflex": None,
-        "Compass + fly reflex": load_params(
-            choose(runs["pybullet-noisy", "fly", 0], budget)["params"]),
-        "Compass + engineering reflex": load_params(
-            choose(runs["pybullet-noisy", "ttc", 0], budget)["params"]),
-    }
+    found = {"Compass only, no reflex": None}
+    for variant, name in (("fly", "Compass + fly reflex"),
+                          ("fly_smooth_gated", "Compass + fly reflex, filtered and gated"),
+                          ("ttc", "Compass + engineering reflex")):
+        if ("pybullet-noisy", variant, evolution) in runs:
+            best = choose(runs["pybullet-noisy", variant, evolution], budget)
+            found[name] = load_params(best["params"])
+    return found
 
 
 def fly(args) -> list[dict]:
@@ -54,14 +56,16 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--fronts", type=Path, default=Path("results/fronts/fronts.json"))
-    ap.add_argument("--missions", type=int, default=120)
+    ap.add_argument("--missions", type=int, default=500)
+    ap.add_argument("--evolution", type=int, default=0,
+                    help="which of the evolution seeds in fronts.json the detectors come from")
     ap.add_argument("--duration", type=float, default=60.0)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out", type=Path, default=Path("results/mission"))
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     seeds = MISSION_SEED + np.arange(args.missions)
-    controllers = detectors(args.fronts)
+    controllers = detectors(args.fronts, evolution=args.evolution)
     jobs = [(n, p, part, args.duration) for n, p in controllers.items()
             for part in np.array_split(seeds, args.workers)]
     with Pool(args.workers) as pool:

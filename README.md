@@ -5,14 +5,14 @@
 **Fruit-fly-brain-inspired escape reflex for a quadrotor, tuned with evolutionary algorithms.**
 
 [![CI](https://github.com/ginesnf98-cell/flydrone-evo/actions/workflows/ci.yml/badge.svg)](https://github.com/ginesnf98-cell/flydrone-evo/actions/workflows/ci.yml)
-![status](https://img.shields.io/badge/status-weekend%203%20of%204-yellow)
+![status](https://img.shields.io/badge/status-weekend%204%20of%204-yellow)
 
 ![PyBullet demo: PID only vs PID + evolved circuit](results/pybullet_demo.gif)
 
 *Crazyflie 2.x in PyBullet (gym-pybullet-drones), slowed down 2×. Blue sphere = the drone's
 collision radius, red = the thrown object. Left: the PID autopilot alone. Right: the same
 autopilot plus the evolved fly-inspired escape circuit, which dodges the threat and ignores
-the near miss.*
+the near miss. One picked example of each; the rates are in the tables below.*
 
 A fruit fly escapes a looming swatter in tens of milliseconds using a tiny, well-mapped
 circuit: two types of visual neurons (LPLC2, LC4) feed one command neuron (the Giant Fiber),
@@ -24,66 +24,191 @@ which triggers takeoff. This project copies that **circuit structure** onto a dr
 
 ## Results
 
-> 🔧 **Being re-run (29 Dec 2026).** The Crazyflie simulator used to stop 0.8 s after the ball had
-> passed, so a drone that crashed just after dodging counted as safe. The main circuit still
-> never crashes when it flies 2.5 s longer, but its false alarms rise from 10% to 21%. The
-> circuits trained with wind or started from the toy simulator **do crash** (in 67% and 64% of
-> the throws). Every Crazyflie number below comes from before this fix.
+**In short**
 
-Held-out test on 1000 random throws never seen during evolution (~70% on a collision course,
-the rest near misses that should be ignored), on the **Crazyflie 2.x model of
-gym-pybullet-drones** with its built-in cascaded PID as the autopilot. Reproduce with
-`python scripts/evolve.py --sim pybullet --generations 80` (~65 min on a 4-core laptop, no GPU).
+1. Evolution finds a gentle reflex that dodges all 1000 held-out throws on a simulated Crazyflie
+   (4.7% false alarms) **when the measurements are nearly perfect**.
+2. The idea from the fly that matters is **opponency**: ignore what drifts sideways. Without it,
+   every circuit escapes from almost everything.
+3. With realistic noise, a **textbook engineering rule beats the plain fly circuit**.
+   With noisy geometry its advantage is a low-pass filter: give the fly the same filter, let drift
+   also inhibit its speed channel, and the two are level. With a sharp pixel eye the rule stays
+   ahead.
+4. A fly-sized eye is too blurry for a drone: it needs about 0.55 s to get out of the way, the
+   fly only milliseconds.
+
+### Main result: ideal measurements
+
+1000 random throws never seen during evolution (~70% on a collision course, the rest near misses
+that should be ignored), on the **Crazyflie 2.x model of gym-pybullet-drones** with its cascaded
+PID as the autopilot. The drone keeps flying for 2 s after each throw, so a crash after the dodge
+counts. Reproduce with `python scripts/evolve.py --sim pybullet --generations 80` (about half an
+hour on a 4-core laptop, no GPU).
 
 | Controller | Collisions (threats) | False alarms (near misses) | Crashes | Mean effort | Cost ↓ |
 |---|---|---|---|---|---|
 | PID autopilot only | 100.0% | 0.0% | 0.0% | 0.0 | 68.40 |
-| Hand-tuned circuit | 21.5% | 98.4% | 2.0% | 199.1 | 29.57 |
-| Circuit evolved in the toy sim, **unchanged** | 1.2% | 0.6% | 0.8% | 95.3 | 5.68 |
-| **Circuit evolved on the Crazyflie** | **0.0%** | 9.5% | **0.0%** | **25.2** | **1.56** |
+| Hand-tuned circuit | 74.9% | 96.8% | 59.1% | 1946.0 | 172.56 |
+| Circuit evolved in the toy sim, unchanged | 49.9% | 0.9% | 34.1% | 1208.2 | 94.64 |
+| **Circuit evolved on the Crazyflie** | **0.0%** | 4.7% | **0.0%** | **20.1** | **1.15** |
 
-**Findings**
+Collisions include crashes into the ground.
 
-1. **Radial motion opponency is what removes false alarms.** Looming size and speed alone
-   cannot tell "about to hit me" from "will pass close by", so the hand-tuned circuit dodges
-   almost everything. Evolution pushes the opponency term (sideways drift of the object
-   inhibits LPLC2) close to the top of its range (15 and 19 out of 20) in both simulators: the
-   mechanism that makes real LPLC2 neurons ultra-selective for looming (Klapoetke et al.
-   2017). The ablations below confirm it: every variant without opponency fires on 100% of near misses.
-2. **The toy-simulator solution transfers.** Parameters evolved on a point mass in ~1 minute
-   still dodge 98.8% of threats on the rigid-body Crazyflie with attitude dynamics and a real
-   cascaded PID.
-3. **The real drone dynamics change the optimal manoeuvre.** On the Crazyflie, a short and
-   strong escape makes the PID brake hard at the end point and the drone can lose altitude
-   and hit the ground (2% of hand-tuned episodes). Evolution found a gentle, long escape
-   (1.8 m/s² for 0.9 s instead of 6 m/s² for 0.4 s) that is safer and uses 8× less effort,
-   at the price of a few more false alarms.
+- **The toy simulator is not enough.** On a point mass, short violent escapes look perfect. The
+  real attitude dynamics make the drone overshoot and fall: one throw in three ends on the ground.
+- **Evolution on the Crazyflie finds a gentle escape** instead: 2.0 m/s² for 0.73 s, against the
+  hand-tuned 6 m/s² for 0.4 s.
+- **It is not reliable yet.** The next table shows how much the outcome depends on luck.
 
-### Robustness to wind and payload (domain randomisation)
+| Same setting, other runs | Generations | Collisions | False alarms | Crashes | Cost ↓ |
+|---|---|---|---|---|---|
+| Hand-tuned start, seed 0 (main result) | 80 | 0.0% | 4.7% | 0.0% | 1.15 |
+| Hand-tuned start, seed 1 | 80 | 0.0% | 24.4% | 0.0% | 1.72 |
+| Start from the toy-evolved circuit | 40 | 0.0% | 61.7% | 0.0% | 3.01 |
 
-The same 1000 held-out throws, without and with disturbances the controllers are not told
-about: a steady wind push of 0–2 m/s² in a random direction and a payload of −10 % to +30 %
-of the drone's mass (`scripts/robustness.py`). The last row was evolved with these
-disturbances in training (`evolve.py --disturbances`).
+> **Correction (31 Dec 2026).** Until 29 December the simulator stopped 0.8 s after the ball had
+> passed, and evolution exploited it: some circuits dodged and then crashed just after the
+> recording ended. Every Crazyflie number on this page was computed again after the fix,
+> except the eye-sharpness plot, which on purpose counts only hits by the ball. The old ones are in
+> [`results/before_settle/`](results/before_settle/).
+
+### Fly circuit against a textbook rule
+
+Strip the neuron names and the circuit says "fire when the object grows fast and does not drift
+sideways". Engineers know that rule without any fly: **time to contact** `τ = θ / (dθ/dt)`
+(Lee 1976) plus **constant bearing, decreasing range**. `circuits/ttc_baseline.py` implements it
+with 6 parameters instead of 10.
+
+The main result measures sideways drift without any noise, which makes near misses too easy. So
+the comparison adds noise, or real pixels, and asks a fairer question: **at the same collision
+rate, who raises fewer false alarms?** Everyone uses the same escape, and NSGA-II draws the whole
+trade-off for each detector (5 seeds, 1000 throws per candidate, `scripts/fronts.py`).
+
+![False alarms against collisions for each detector](results/fronts/fronts.png)
+
+Collisions / false alarms on held-out throws, median of 5 seeds, parameters chosen on training
+throws for at most 5% collisions:
+
+| Detector | Geometry + noise | Eye, 1500 pixels | Eye, 6000 pixels |
+|---|---|---|---|
+| Fly circuit (LPLC2 + LC4) | 5.8% / 45% | 4.7% / 100% | 6.4% / 58% |
+| Fly circuit without LC4 | 6.4% / 67% | 3.4% / 100% | 6.4% / 55% |
+| Fly circuit without opponency | 1.9% / 100% | 3.5% / 100% | 3.9% / 100% |
+| **Engineering rule** | 4.2% / **8%** | 4.8% / 99% | 6.6% / **40%** |
+
+- **The rule wins** with noisy geometry and with the sharp eye.
+- **Opponency is essential** in every setting where anyone does well.
+- **LC4, the speed channel, helps with noisy geometry**; with the eye there is no clear difference.
+
+**Why does the rule win?** It smooths its input and the fly circuit does not. Three more
+variants, same budget and seeds, test that:
+
+| Detector | Geometry + noise | Eye, 6000 pixels |
+|---|---|---|
+| Engineering rule | 4.2% / 8% | 6.6% / **40%** |
+| Engineering rule **without** its filter | 5.8% / 91% | 6.7% / 39% |
+| Fly circuit **with** a filter | 5.4% / 10% (one seed: 61%) | 5.8% / 65% |
+| Fly circuit with a filter, drift also inhibits LC4 | 5.3% / **6%** | 6.4% / 58% |
+
+- **With noisy geometry the filter explains the result.** Without it the rule collapses; with it
+  the fly circuit almost catches up, and once drift inhibits LC4 too it is level with the rule in
+  all 5 seeds.
+- **With the eye it does not.** The filter changes nothing for either, and the rule stays ahead.
+  I do not know yet why; one possibility is that 12 parameters are harder to evolve than 6.
+- Both additions are engineering choices. Neurons do integrate over time, but these numbers were
+  not measured in LPLC2 or LC4.
+
+With ideal measurements and the weighted cost (3 seeds, the same 32,400 throws each,
+`scripts/study.py`) luck decides more than the detector:
+
+| Detector | Cost ↓, median (min to max) | Seeds that escape from everything |
+|---|---|---|
+| Fly circuit (LPLC2 + LC4) | 4.35 (2.43 to 4.73) | 2 of 3 |
+| Fly circuit without LC4 | **1.03** (0.98 to 1.31) | 0 of 3 |
+| Fly circuit without opponency | 4.39 (4.38 to 6.30) | 3 of 3 |
+| Engineering rule | 4.06 (1.03 to 4.21) | 1 of 3 |
+
+"Escape from everything" costs only about 4 points, so evolution often settles there. That is why
+the comparison above uses false alarms at equal collisions instead of one weighted number.
+
+### Seeing with pixels: how sharp must the eye be?
+
+![What the eye sees during a threat and during a near miss](results/eye_demo.gif)
+
+*A 6000-pixel eye in flight. Top: a threat; the giant fiber crosses its threshold and the drone
+escapes. Bottom: a near miss it ignores. The two throws were picked to show both outcomes; this
+circuit still escapes from 6 in 10 near misses.*
+
+`src/flydrone/vision.py` replaces the exact geometry by a compound eye with photon noise and a
+textured background; size, expansion, drift and bearing are all computed from the image. With
+1500 pixels (~5° apart, like a fruit fly) **every detector ends up escaping from everything**.
+`scripts/eye_resolution.py` shows why:
+
+![Time the drone needs against time the eye gives](results/eye_resolution/eye_resolution.png)
+
+- **Bottom:** with a gentle escape (3.8 m/s²) the drone must react about 0.55 s before impact.
+- **Top:** at 0.6 s the ball covers about one pixel of a fly-sized eye, whose drift signal
+  separates threats from near misses poorly (AUC 0.76). With 6000 pixels (2.6° apart) it reaches
+  0.93, and 12,000 add nothing more.
+
+A fly can afford blurry eyes because it takes off within milliseconds. Copying the circuit is not
+enough: the eye has to match the body.
+
+### Whole missions
+
+![A mission seen from above](results/mission/mission.gif)
+
+A second fly circuit, the compass steering of the central complex (EPG → PFL3,
+`circuits/heading.py`), holds a course while balls keep coming, about 70% of them aimed at the
+drone (`scripts/mission.py`, missions of one minute). The detectors are the 5% choices above,
+evolved on a hovering drone and used unchanged.
+
+Median of 5 evolved detectors, 500 missions each (range of survival):
+
+| Reflex | Missions survived | Balls per hit | Escapes per ball | Progress, survivors (max 48 m) |
+|---|---|---|---|---|
+| None | 0% | 1.4 | 0% | none survived |
+| Fly circuit | 71% (67% to 73%) | 30 | 82% | 16 m |
+| **Fly circuit with filter, drift also inhibits LC4** | **84%** (83% to 85%) | 58 | 72% | 21 m |
+| Engineering rule | 68% (65% to 72%) | 26 | 74% | 20 m |
+
+**This is not a win for the fly.** In the 300 missions per detector I checked in detail, no loss
+came from a ball the reflex missed: it always fired, often just too late. The rule was tuned to
+the limit for a hovering drone and a moving one needs a little more time. Fire 10% earlier and
+the rule survives **88%**; the fly circuit, also adjusted, reaches the same 88%
+(`scripts/mission_margin.py`, [table](results/mission/margin.md)). What the fly circuit showed is
+a more forgiving tuning, not a better detector. The missions use noisy geometry, not the pixel
+eye.
+
+### Wind and payload
+
+The same 1000 throws of the main result, without and with a steady wind push of 0–2 m/s² and a
+payload of −10% to +30% that the controllers are not told about (`scripts/robustness.py`):
 
 | Controller | Collisions: calm → disturbed | False alarms: calm → disturbed | Crashes: calm → disturbed |
 |---|---|---|---|
-| PID autopilot only | 100.0% → 100.0% | 0.0% → 0.0% | 0.0% → 0.0% |
-| Hand-tuned circuit | 21.5% → 23.2% | 98.4% → 98.1% | 2.0% → 1.1% |
-| Evolved in the toy sim | 1.2% → 1.9% | 0.6% → 0.6% | 0.8% → 0.5% |
-| Evolved on the Crazyflie (calm) | 0.0% → 1.5% | 9.5% → 10.4% | 0.0% → 0.0% |
-| **Evolved on the Crazyflie with disturbances** | **0.0%** → 1.8% | **1.6%** → 1.9% | 0.0% → 0.1% |
+| Hand-tuned circuit | 74.9% → 54.7% | 96.8% → 98.1% | 59.1% → 33.2% |
+| Evolved in the toy sim | 49.9% → 37.0% | 0.9% → 1.3% | 34.1% → 24.9% |
+| **Evolved on the Crazyflie (calm)** | 0.0% → 2.6% | 4.7% → 5.1% | 0.0% → 0.0% |
+| Evolved on the Crazyflie with disturbances | 0.0% → 1.0% | 100.0% → 100.0% | 0.0% → 0.0% |
 
-All evolved circuits degrade gracefully (the PID's integral terms absorb most of the steady
-push). Training with disturbances did not lower the disturbed collision rate, but it gave the
-best-balanced circuit overall, also in calm air (0.0% collisions, 1.6% false alarms):
-randomisation acted as a regulariser. One evolution seed per row, so treat the differences of
-a few tenths of a percent as noise.
+The main circuit copes well. Training with disturbances (one seed) ended in "escape from
+everything", so it did not help. Violent escapes crash less often in wind; I have not
+investigated why.
 
-### Ablations (toy simulator)
+### Safety against effort (NSGA-II)
 
-Each variant evolved with the same budget (60 generations × 40 throws) and 3 evolution
-seeds (mean ± std), tested on the same 1000 held-out throws (`scripts/ablations.py`):
+![Pareto front on the Crazyflie](results/pybullet/pareto.png)
+
+`scripts/pareto.py` (30 generations × 24 individuals) returns the whole trade-off between
+collisions and control effort. The point that was safest in training still collides with 7.9% of
+held-out threats (9.1% false alarms, effort 14.4); CMA-ES, with a larger budget, reaches 0% at
+effort 20.
+
+### Ablations in the toy simulator
+
+Same budget for each variant (60 generations × 40 throws), 3 seeds, mean ± std
+(`scripts/ablations.py`):
 
 | Variant | Collisions (threats) | False alarms (near misses) | Cost ↓ |
 |---|---|---|---|
@@ -91,109 +216,6 @@ seeds (mean ± std), tested on the same 1000 held-out throws (`scripts/ablations
 | No radial-motion opponency | 1.7% ± 1.0% | 100.0% ± 0.0% | 8.27 ± 1.14 |
 | LPLC2 only (size, with opponency) | 3.1% ± 1.4% | 0.0% ± 0.0% | 4.34 ± 0.29 |
 | LC4 only (expansion speed) | 2.4% ± 1.2% | 100.0% ± 0.0% | 8.28 ± 0.74 |
-
-Opponency is necessary for selectivity. Whether the LC4 speed channel helps is unclear: fewer
-collisions, but a higher cost, and the difference is within the spread between seeds.
-The large spread of the full circuit is honest: 2 of 3 seeds found the selective solution
-(≤0.9% false alarms), one got stuck in the "always escape" local optimum. Evolution of this
-landscape is not yet reliable; restarts (or more throws per evaluation) would help.
-
-**On the Crazyflie** (one evolution seed per variant, 50 generations × 40 throws, same 1000
-held-out throws; `results/pybullet/ablations.md`):
-
-| Variant | Collisions (threats) | False alarms (near misses) | Cost ↓ |
-|---|---|---|---|
-| Full circuit (LPLC2 + LC4 + opponency) | 6.6% | 100.0% | 8.20 |
-| No radial-motion opponency | 0.1% | 100.0% | 4.15 |
-| LPLC2 only (size, with opponency) | 0.0% | 7.9% | 1.14 |
-| LC4 only (expansion speed) | 0.0% | 100.0% | 4.63 |
-
-Same conclusion: without opponency every variant escapes from 100% of near misses. With
-this smaller budget the full circuit had not yet left the "always escape" basin; in the main
-80-generation run its cost only dropped around generation 70 (`results/pybullet/history.csv`).
-The 10-parameter search is slow to find the selective solution; the next table shows how
-reliable the full budget is and what a better start point buys.
-
-### How repeatable is the evolution? (Crazyflie, 1000 held-out throws)
-
-| Run | Generations | Collisions | False alarms | Effort | Cost ↓ |
-|---|---|---|---|---|---|
-| From hand-tuned start, seed 0 (main result) | 80 | 0.0% | 9.5% | 25.2 | 1.56 |
-| From hand-tuned start, seed 1 | 80 | 3.7% | 0.0% | 9.8 | 2.99 |
-| **Warm start from the toy-evolved parameters** | **40** | 1.6% | 0.0% | 46.3 | 3.41 |
-
-With 80 generations both seeds reach a selective circuit, but at different points of the
-safety/effort trade-off (the NSGA-II front above shows the same spread). Starting from the
-parameters evolved in the toy simulator (~1 min of compute) skips the "always escape" phase:
-the cost is low from the first generation and half the budget is enough. Prototyping in a
-cheap simulator and fine-tuning in the expensive one pays off.
-
-### Does the fly help? An engineering baseline
-
-Strip the neuron names and the circuit says "fire when the object grows fast and does not drift
-sideways". Engineers know that rule without any fly: **time to contact** `τ = θ / (dθ/dt)`
-(Lee 1976) plus **constant bearing, decreasing range**. `circuits/ttc_baseline.py` implements
-it (τ threshold, bearing-rate gate, minimum size, low-pass filter; same escape, 6 parameters
-instead of 10) and `scripts/evolve.py --model ttc` evolves it with the same budget.
-
-| Cost ↓ (1000 held-out throws) | Fly-inspired circuit | Time-to-contact baseline |
-|---|---|---|
-| Toy simulator, seed 0 / 1 / 2 | 3.49 / 3.80 / 7.31 | **0.96 / 3.18 / 1.21** |
-| Crazyflie, seed 0 (80 gen.) | **1.56** (0.0% coll., 9.5% FA) | 5.98 (3.1% coll., 100% FA) |
-| Crazyflie, seed 1 (80 gen.) | **2.99** (3.7% coll., 0.0% FA) | 4.73 (6.4% coll., 0.0% FA) |
-
-On these runs the textbook rule wins in the toy simulator and the fly circuit on the Crazyflie.
-**An earlier version of this page explained that by the fly's separate size and speed channels.
-That explanation was wrong**, and the comparison itself was weak:
-
-- the evolved circuits had LC4, the speed channel, almost switched off;
-- several parameters had ended against their search limits;
-- both simulators use the same sensor noise, so "noisier on the Crazyflie" explained nothing;
-- drift was measured with **no noise at all**, which makes near misses too easy to reject.
-
-A stricter protocol (`src/flydrone/protocol.py`: wide log-scale ranges, 3 restarts, a separate
-validation set, the same 32,400 throws for every controller) already reverses the Crazyflie
-result on its first seed, still with noise-free drift (`results/study/pybullet/`):
-
-| Crazyflie, stricter protocol, seed 0 | Collisions | False alarms | Cost ↓ |
-|---|---|---|---|
-| Fly circuit (LPLC2 + LC4) | 1.0% | 51.6% | 4.26 |
-| Fly circuit without LC4 | 0.1% | 0.0% | 1.91 |
-| **Engineering rule** | 0.1% | 0.0% | **0.99** |
-
-So there is **no evidence so far that the fly's way of combining the signals beats the textbook
-rule**. What the fly does contribute is the idea both share: ignore what drifts sideways. More
-seeds, with noisy drift, are being run.
-
-### Seeing with pixels: how sharp must the eye be?
-
-`src/flydrone/vision.py` replaces the exact geometry by a compound eye: 1500 pixels spread over
-the sphere (~5° apart, like a fruit fly), photon noise, a textured background, and size,
-expansion, drift and bearing all computed from the image. With it, **every controller ends up
-escaping from everything**, the engineering rule included (100% false alarms, cost 5.9 to 6.2,
-one seed each, `results/study/pybullet-eye/`). `scripts/eye_resolution.py` shows why:
-
-![Time the drone needs against time the eye gives](results/eye_resolution/eye_resolution.png)
-
-- **Bottom:** with a gentle escape (3.8 m/s²) the drone must react about 0.55 s before impact.
-  A violent one (7 m/s²) buys 0.1 s more, but its effort costs about as much as a false alarm.
-- **Top:** at 0.6 s the ball typically covers about one pixel of a fly-sized eye, whose drift
-  signal separates threats from near misses poorly (AUC 0.76). With 6000 pixels (2.6° apart) it
-  reaches 0.93, and 12,000 add nothing more.
-
-A fly can afford blurry eyes because it takes off within milliseconds. A drone that needs half a
-second has to see further ahead: copying the circuit is not enough, the eye has to match the body.
-
-### Safety vs effort (NSGA-II)
-
-![Pareto front on the Crazyflie](results/pybullet/pareto.png)
-
-Multi-objective evolution (`scripts/pareto.py`, pymoo NSGA-II, 30 generations × 24
-individuals on the Crazyflie) returns the whole trade-off between collisions and control
-effort instead of one weighted answer. Its safest point dodges 98.2% of held-out threats with
-**0% false alarms** at effort 15.5, cheaper than the CMA-ES solution (0% collisions, 9.5% false
-alarms, effort 25); the hand-tuned circuit (effort ~200) is far off the front. The toy-sim
-front is in [results/pareto.png](results/pareto.png).
 
 > ⚠️ All numbers are from simulation. Limits are listed [below](#limitations).
 
@@ -226,7 +248,7 @@ to avoid overfitting.
 | Weights, time constants, thresholds | **Not** measured: tuned by evolution. Connectome synapse counts can be used as a prior (`scripts/fetch_connectome.py`) |
 | Escape manoeuvre | Engineering choice (a fly jumps; a drone sidesteps) |
 | Vision | Exact geometry (main results), or a [pixel compound eye](#seeing-with-pixels-how-sharp-must-the-eye-be) with fly-like spacing and OFF signals; no real optics or T4/T5 motion detectors |
-| Is the fly needed? | Compared with an engineering time-to-contact rule [above](#does-the-fly-help-an-engineering-baseline) |
+| Is the fly needed? | Compared with an engineering time-to-contact rule [above](#fly-circuit-against-a-textbook-rule) |
 
 This is a **connectome-informed** controller, not a simulation of the fly brain.
 
@@ -244,7 +266,7 @@ pytest                                   # toy-sim tests, a few seconds
 python scripts/evolve.py --workers 4     # evolve on the toy sim (~1 min) -> results/
 python scripts/ablations.py --seeds 3    # ablation table (~20 min)
 python scripts/pareto.py                 # NSGA-II front -> results/pareto.png
-python scripts/study.py --sim toy-noisy  # fly circuit versus engineering rule, 5 seeds
+python scripts/study.py --sim toy-noisy  # fly circuit versus engineering rule
 ```
 
 On the PyBullet Crazyflie (after installing gym-pybullet-drones, see
@@ -254,6 +276,14 @@ On the PyBullet Crazyflie (after installing gym-pybullet-drones, see
 python scripts/evolve.py --sim pybullet --generations 80 --out results/pybullet \
     --transfer-params results/best_params.json
 python scripts/render_pybullet_gif.py    # results/pybullet_demo.gif (CPU renderer)
+python scripts/fronts.py                 # false alarms against collisions, all detectors (hours)
+python scripts/mission.py                # one-minute missions with the compass circuit
+python scripts/fronts.py                 # false alarms against collisions, all detectors (hours)
+python scripts/mission.py                # one-minute missions with the compass circuit
+python scripts/fronts.py                 # false alarms against collisions, all detectors (hours)
+python scripts/mission.py                # one-minute missions with the compass circuit
+python scripts/fronts.py                 # false alarms against collisions, all detectors (hours)
+python scripts/mission.py                # one-minute missions with the compass circuit
 ```
 
 The toy-sim demo (top-down view) is in [results/toy_demo.gif](results/toy_demo.gif).
@@ -269,11 +299,19 @@ src/flydrone/
   circuits/heading.py   EPG -> PFL3 goal-directed steering (central complex)
   sim/toy.py            fast point-mass simulator used for tests and prototyping
   sim/pybullet_env.py   Crazyflie 2.x in gym-pybullet-drones, same interface
+  sim/mission.py        whole missions: hold a course and dodge ball after ball
+  replay.py             score detectors on recorded signals (thousands of times faster)
+  sim/mission.py        whole missions: hold a course and dodge ball after ball
+  replay.py             score detectors on recorded signals (thousands of times faster)
+  sim/mission.py        whole missions: hold a course and dodge ball after ball
+  replay.py             score detectors on recorded signals (thousands of times faster)
+  sim/mission.py        whole missions: hold a course and dodge ball after ball
+  replay.py             score detectors on recorded signals (thousands of times faster)
   fitness.py            cost function shared by all optimisers
   evolution.py          CMA-ES loop, held-out tests, fixed-parameter ablations
   protocol.py           stricter protocol: restarts, validation set, wide ranges
-scripts/                evolve.py, study.py, eye_resolution.py, ablations.py, pareto.py, render_*_gif.py,
-                        fetch_connectome.py
+scripts/                evolve.py, study.py, fronts.py, mission.py, eye_resolution.py, ablations.py,
+                        pareto.py, robustness.py, render_*_gif.py, fetch_connectome.py
 tests/                  pytest suite (run in CI on every push)
 docs/PLAN.md            4-weekend roadmap
 ```
@@ -284,17 +322,20 @@ docs/PLAN.md            4-weekend roadmap
   aerodynamic drag or downwash enabled; the toy sim is a point mass with actuator lag.
 - Thrown objects fly straight at constant speed and are not physics bodies; a hit is
   detected geometrically (sphere of radius 10 cm around the drone).
-- The main results use ideal geometry: noise on the angular size only, none on the drift.
+- The main result uses ideal geometry: noise on the angular size only, none on the drift. The
+  comparison with the engineering rule adds noise or real pixels.
+- Evolution is not reliable: three main runs ended at 5%, 24% and 62% false alarms.
 - The pixel eye sees one dark ball in front of a distant background: no other moving objects,
   bright objects or parallax. Tilting during the escape makes the background itself look like
   motion, which does not matter here only because the reflex fires once.
-- One escape per episode; after it the drone holds its new position.
+- One escape per throw in training; in the missions the reflex is ready again after each ball.
 
 ## Roadmap
 
 See [docs/PLAN.md](docs/PLAN.md). Done: toy sim, CMA-ES, port to gym-pybullet-drones, pixel vision,
-NSGA-II, ablations, wind and payload. Next: connectome-derived weight priors
-(needs a free neuPrint token), and the central-complex steering circuit.
+NSGA-II, ablations, wind and payload, fly against rule, missions with the compass circuit. Next:
+connectome-derived weight priors (needs a free neuPrint token), and finding out why the rule
+stays ahead with the pixel eye.
 
 ## Data and references
 
