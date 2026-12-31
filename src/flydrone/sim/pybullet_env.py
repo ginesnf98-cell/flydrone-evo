@@ -234,6 +234,10 @@ class PyBulletThrowEnv:
             if collided:
                 break
 
+        if frames is not None:  # the simulation is reused: do not leave them for the next throw
+            for body in (ball, marker):
+                p.removeBody(body, physicsClientId=self.client)
+
         return EpisodeResult(
             collided, scenario.threat, escaped, float(min_clear), energy, traj, obj_traj, crashed
         )

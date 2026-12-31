@@ -26,6 +26,7 @@ from flydrone.sim.toy import HOME, make_scenario  # noqa: E402
 from flydrone.vision import fibonacci_sphere  # noqa: E402
 
 BG, PANEL, INK, DIM, FIRE, DRIFT = "#0A0C0F", "#11151A", "#E8EDF2", "#A7B1BD", "#C6FF3D", "#FF6B4A"
+SKIP = 2  # show every second image
 FOV = 75  # degrees shown around the ball's starting direction
 
 
@@ -38,10 +39,16 @@ def record(env, params, scenario, seed, pixels):
                     out["v_gf"] / params.threshold, log[-1][4] if log and log[-1][4] is not None
                     else (len(log) if out["fired_now"] else None)))
 
-    r = env.run_episode(params, scenario, rng=np.random.default_rng(seed), eye=pixels, probe=probe)
+    r = env.run_episode(params, scenario, rng=np.random.default_rng(seed), eye=pixels, probe=probe,
+                        settle=0.0)
     fired = next((i for i, x in enumerate(log) if x[4] is not None), None)
     end = len(log) if fired is None else fired + 60  # half a second of the escape is enough
-    return r, log[:end:EYE_EVERY]
+    step = EYE_EVERY * SKIP
+    shown = []
+    for i in range(0, end, step):  # keep the highest potential of the images left out
+        image, off, drift, _, f = log[i]
+        shown.append((image, off, drift, max(x[3] for x in log[i:min(i + step, end)]), f))
+    return r, shown
 
 
 def pick(env, params, seed, pixels):
@@ -100,7 +107,7 @@ def main() -> None:
             x.set(xlim=(-FOV, FOV), ylim=(-FOV * 0.62, FOV * 0.62), xticks=[], yticks=[],
                   facecolor=PANEL)
             x.set_title(title, loc="left", color=INK, fontsize=10)
-        t = np.arange(len(log)) * EYE_EVERY / 120
+        t = np.arange(len(log)) * EYE_EVERY * SKIP / 120
         x = ax[2]
         x.set(xlim=(0, t[-1]), ylim=(0, 1.6), facecolor=PANEL, yticks=[])
         x.axhline(1, color=DIM, lw=0.8, ls=":")
@@ -128,7 +135,7 @@ def main() -> None:
             a.set_array(image[keep])
             b.set_array(off[keep])
             # The fiber fires once per throw: the signals after that are not used.
-            fired_k = None if fired is None else fired // EYE_EVERY
+            fired_k = None if fired is None else fired // (EYE_EVERY * SKIP)
             upto = k + 1 if fired_k is None else min(k + 1, fired_k + 2)
             g.set_data(t[:upto], [min(max(r[3], 0), 1.5) for r in log[:upto]])
             w.set_data(t[:upto], [min(r[2] / 4, 1.5) for r in log[:upto]])
@@ -136,9 +143,12 @@ def main() -> None:
                          "ignored" if k == len(log) - 1 else "")
         fig.canvas.draw()
         frames.append(Image.fromarray(np.asarray(fig.canvas.buffer_rgba())[..., :3]))
-    frames = [f.quantize(96, dither=Image.Dither.NONE) for f in frames]
+    # One palette for all frames, taken from a few of them, so that colours do not flicker.
+    sample = Image.fromarray(np.vstack([np.asarray(f) for f in frames[:: max(1, len(frames) // 6)]]))
+    palette = sample.quantize(96)
+    frames = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f in frames]
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    frames[0].save(args.out, save_all=True, append_images=frames[1:], duration=50, loop=0)
+    frames[0].save(args.out, save_all=True, append_images=frames[1:], duration=90, loop=0)
     print(f"wrote {args.out} ({len(frames)} frames, {args.out.stat().st_size / 1e6:.1f} MB)")
 
 

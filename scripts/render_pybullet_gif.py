@@ -71,7 +71,7 @@ def main() -> None:
     for sname, sc in [("Collision course", threat), ("Near miss", miss)]:
         for cname, p in [("PID only", None), ("PID + evolved circuit", params)]:
             frames: list[np.ndarray] = []
-            r = env.run_episode(p, sc, frames=frames, frame_every=4)
+            r = env.run_episode(p, sc, frames=frames, frame_every=4, settle=0.8)
             if r.collided:
                 outcome, colour = ("CRASHED" if r.crashed else "HIT"), (255, 80, 80)
             elif r.escaped:
@@ -90,7 +90,13 @@ def main() -> None:
             img = frames[min(i, len(frames) - 1)]
             lines = [title] + ([outcome] if done else [])
             canvas.paste(label(img, lines, colour), ((k % 2) * PANEL[0], (k // 2) * PANEL[1]))
-        gif.append(canvas.quantize(colors=128, method=Image.Quantize.MEDIANCUT))
+        gif.append(canvas)
+
+    # One palette for all frames, taken from a few of them, so that colours do not change.
+    step = max(1, len(gif) // 6)
+    sample = Image.fromarray(np.vstack([np.asarray(f) for f in gif[::-step]]))
+    palette = sample.quantize(255)
+    gif = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f in gif]
 
     frame_ms = int(1000 * 4 / 120 * args.slowmo)
     args.out.parent.mkdir(parents=True, exist_ok=True)
